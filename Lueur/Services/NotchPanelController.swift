@@ -104,6 +104,8 @@ final class NotchPanelController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in
             guard let self, self.state.phase == .hidden else { return }
             self.panel?.orderOut(nil)
+            // Reusing the hidden hosting view can leave stale hover regions after the notch animation.
+            self.panel = nil
             if let previousApp = self.previousApp,
                previousApp.bundleIdentifier != Bundle.main.bundleIdentifier {
                 previousApp.activate()
