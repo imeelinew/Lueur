@@ -7,7 +7,6 @@ struct LueurRootView: View {
 
     @Namespace private var glassNS
     @State private var lastDragTranslation: CGSize = .zero
-    @State private var dropletFrames: [LueurMode: CGRect] = [:]
 
     private var isVisible: Bool {
         state.phase == .dock || state.activeMode != nil
@@ -44,7 +43,7 @@ struct LueurRootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    // MARK: - 4 Liquid Glass Droplets (Unified Zero-Conflict Hover Tracking)
+    // MARK: - Liquid Glass Droplets
 
     private var dropletDock: some View {
         HStack(spacing: state.phase == .dock ? 12 : -14) {
@@ -59,75 +58,30 @@ struct LueurRootView: View {
                         state.selectMode(mode)
                     }
                 )
-                .onGeometryChange(for: CGRect.self) { proxy in
-                    proxy.frame(in: .named("lueur-dock"))
-                } action: { newFrame in
-                    dropletFrames[mode] = newFrame
-                }
-            }
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
-        .coordinateSpace(name: "lueur-dock")
-        .onContinuousHover(coordinateSpace: .named("lueur-dock")) { hoverPhase in
-            guard state.phase == .dock else { return }
-            switch hoverPhase {
-            case .active(let location):
-                updateHoveredMode(for: location)
-            case .ended:
-                if state.hoveredMode != nil {
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
-                        state.hoveredMode = nil
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+                .onHover { inside in
+                    if inside {
+                        setDockHover(mode)
                     }
                 }
             }
         }
+        // Keep the current label open across gaps. Only leaving the row clears it.
+        .contentShape(Rectangle())
+        .onHover { inside in
+            if !inside { setDockHover(nil) }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
     }
 
-    /// Deterministic hit-testing across all 4 droplet frames with sticky active lock & inter-droplet gap hysteresis.
-    private func updateHoveredMode(for point: CGPoint) {
-        let frames = LueurMode.allCases.compactMap { mode -> (LueurMode, CGRect)? in
-            guard let frame = dropletFrames[mode], !frame.isEmpty else { return nil }
-            return (mode, frame)
-        }
-        guard !frames.isEmpty else { return }
-
-        // 1. Direct hit test first (switching immediately when pointer enters another droplet)
-        if let directHit = frames.first(where: { $0.1.insetBy(dx: 0, dy: -4).contains(point) }) {
-            if state.hoveredMode != directHit.0 {
-                withAnimation(.spring(response: 0.34, dampingFraction: 0.76)) {
-                    state.hoveredMode = directHit.0
-                    state.keyboardFocusedMode = nil
-                }
-            }
-            return
-        }
-
-        // 2. If pointer is in the horizontal gap between droplets within the vertical band, keep current focus
-        let minX = frames.map { $0.1.minX }.min() ?? 0
-        let maxX = frames.map { $0.1.maxX }.max() ?? 0
-        let minY = (frames.map { $0.1.minY }.min() ?? 0) - 4
-        let maxY = (frames.map { $0.1.maxY }.max() ?? 0) + 4
-
-        let inDockBand = point.x >= minX && point.x <= maxX && point.y >= minY && point.y <= maxY
-        if inDockBand {
-            if state.hoveredMode == nil,
-               let nearest = frames.min(by: { abs($0.1.midX - point.x) < abs($1.1.midX - point.x) }) {
-                withAnimation(.spring(response: 0.34, dampingFraction: 0.76)) {
-                    state.hoveredMode = nearest.0
-                    state.keyboardFocusedMode = nil
-                }
-            }
-            return
-        }
-
-        // 3. Pointer left the dock band
-        if state.hoveredMode != nil {
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
-                state.hoveredMode = nil
-            }
+    private func setDockHover(_ mode: LueurMode?) {
+        guard state.phase == .dock, state.hoveredMode != mode else { return }
+        withAnimation(.smooth(duration: 0.22)) {
+            state.hoveredMode = mode
+            if mode != nil { state.keyboardFocusedMode = nil }
         }
     }
 
@@ -267,19 +221,18 @@ private struct DropletButton: View {
             HStack(spacing: isFocused ? 8 : 0) {
                 ModeGlyph(mode: mode, size: 16, isActive: isFocused)
 
-                if isFocused {
-                    Text(mode.label)
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(.primary)
-                        .fixedSize()
-                        .transition(.asymmetric(
-                            insertion: .opacity.combined(with: .scale(scale: 0.88, anchor: .leading)),
-                            removal: .opacity
-                        ))
-                }
+                Text(mode.label)
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .fixedSize()
+                    .opacity(isFocused ? 1 : 0)
+                    .frame(width: isFocused ? nil : 0, alignment: .leading)
+                    .clipped()
+                    .accessibilityHidden(!isFocused)
             }
             .padding(.horizontal, isFocused ? 16 : 0)
             .frame(minWidth: 46, minHeight: 46, maxHeight: 46)
+            .clipShape(Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(DropletPressButtonStyle(isFocused: isFocused))
