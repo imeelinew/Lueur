@@ -33,22 +33,13 @@ struct WordModeView: View {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 14))
                             .foregroundStyle(.tertiary)
+                            .frame(width: 26, height: 26)
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                 }
-
-                Button {
-                    state.speak(result.headword)
-                } label: {
-                    Image(systemName: "speaker.wave.2")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 30, height: 30)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.clear.interactive(), in: Circle())
             }
+            .frame(minHeight: 28)
 
             // Phonetic whisper line
             HStack(spacing: 8) {

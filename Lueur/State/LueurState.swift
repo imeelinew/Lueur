@@ -1,5 +1,4 @@
 import AppKit
-import AVFoundation
 import Observation
 import SwiftUI
 
@@ -46,7 +45,6 @@ final class LueurState {
     var onRequestDismiss: (() -> Void)?
     var onTogglePin: ((Bool) -> Void)?
 
-    private let speechSynthesizer = AVSpeechSynthesizer()
     private var copiedClearTask: Task<Void, Never>?
 
     private static let hotKeyDefaultsKey = "Lueur.HotKeyCombo"
@@ -87,18 +85,6 @@ final class LueurState {
                 self?.copiedLabel = nil
             }
         }
-    }
-
-    func speak(_ text: String, language: String = "en-US") {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        if speechSynthesizer.isSpeaking {
-            speechSynthesizer.stopSpeaking(at: .immediate)
-        }
-        let utterance = AVSpeechUtterance(string: trimmed)
-        utterance.voice = AVSpeechSynthesisVoice(language: language)
-        utterance.rate = 0.48
-        speechSynthesizer.speak(utterance)
     }
 
     func moveDockFocus(delta: Int) {
