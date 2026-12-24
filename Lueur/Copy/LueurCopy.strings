@@ -2,7 +2,6 @@
 "app.name" = "Lueur";
 
 /* Menu Bar */
-"menubar.summon" = "呼出 Lueur";
 "menubar.settings" = "设置…";
 "menubar.quit" = "退出 Lueur";
 

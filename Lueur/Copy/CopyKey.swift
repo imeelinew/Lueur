@@ -7,7 +7,6 @@ enum CopyKey: String, CaseIterable, Sendable {
     case appName = "app.name"
 
     // Menu Bar
-    case menubarSummon = "menubar.summon"
     case menubarSettings = "menubar.settings"
     case menubarQuit = "menubar.quit"
 
