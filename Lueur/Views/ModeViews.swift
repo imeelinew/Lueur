@@ -15,20 +15,20 @@ struct WordModeView: View {
             // Minimalist frameless input row
             HStack(spacing: 10) {
                 TextField(
-                    LueurCopy.empty,
+                    Copy.empty,
                     text: $state.wordQuery,
-                    prompt: Text(LueurCopy.Mode.Prompt.word).foregroundStyle(.tertiary)
+                    prompt: Text(Copy.text(.modePromptWord)).foregroundStyle(.tertiary)
                 )
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 22, weight: .semibold, design: .rounded))
-                    .focused($isFocused)
-                    .onSubmit {
-                        state.copy(result.senses.first?.meaning ?? result.headword)
-                    }
+                .textFieldStyle(.plain)
+                .font(.system(size: 22, weight: .semibold, design: .rounded))
+                .focused($isFocused)
+                .onSubmit {
+                    state.copy(result.senses.first?.meaning ?? result.headword)
+                }
 
                 if !state.wordQuery.isEmpty {
                     Button {
-                        state.wordQuery = ""
+                        state.wordQuery = Copy.empty
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 14))
@@ -60,8 +60,8 @@ struct WordModeView: View {
 
                 Button {
                     let combined = result.senses
-                        .map { LueurCopy.Format.senseLine(partOfSpeech: $0.partOfSpeech, meaning: $0.meaning) }
-                        .joined(separator: LueurCopy.Format.senseSeparator)
+                        .map { Copy.format(.formatSenseLine, $0.partOfSpeech, $0.meaning) }
+                        .joined(separator: Copy.text(.formatSenseSeparator))
                     state.copy(combined)
                 } label: {
                     Image(systemName: "doc.on.doc")
@@ -141,7 +141,7 @@ struct ForeignToNativeModeView: View {
             // Compact muted source input
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text(LueurCopy.Format.languagePair(source: result.sourceLang, target: result.targetLang))
+                    Text(Copy.format(.formatLanguagePair, result.sourceLang, result.targetLang))
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 8)
@@ -152,7 +152,7 @@ struct ForeignToNativeModeView: View {
 
                     if !state.foreignInput.isEmpty {
                         Button {
-                            state.foreignInput = ""
+                            state.foreignInput = Copy.empty
                         } label: {
                             Image(systemName: "xmark")
                                 .font(.system(size: 10, weight: .semibold))
@@ -164,16 +164,16 @@ struct ForeignToNativeModeView: View {
                 }
 
                 TextField(
-                    LueurCopy.empty,
+                    Copy.empty,
                     text: $state.foreignInput,
-                    prompt: Text(LueurCopy.Mode.Prompt.foreignToNative).foregroundStyle(.tertiary),
+                    prompt: Text(Copy.text(.modePromptForeignToNative)).foregroundStyle(.tertiary),
                     axis: .vertical
                 )
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 13.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1...4)
-                    .focused($isFocused)
+                .textFieldStyle(.plain)
+                .font(.system(size: 13.5))
+                .foregroundStyle(.secondary)
+                .lineLimit(1...4)
+                .focused($isFocused)
             }
 
             HairlineDivider()
@@ -245,20 +245,20 @@ struct NativeToForeignModeView: View {
             // Source native thought
             HStack(alignment: .top, spacing: 8) {
                 TextField(
-                    LueurCopy.empty,
+                    Copy.empty,
                     text: $state.nativeInput,
-                    prompt: Text(LueurCopy.Mode.Prompt.nativeToForeign).foregroundStyle(.tertiary),
+                    prompt: Text(Copy.text(.modePromptNativeToForeign)).foregroundStyle(.tertiary),
                     axis: .vertical
                 )
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 14))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1...3)
-                    .focused($isFocused)
+                .textFieldStyle(.plain)
+                .font(.system(size: 14))
+                .foregroundStyle(.secondary)
+                .lineLimit(1...3)
+                .focused($isFocused)
 
                 if !state.nativeInput.isEmpty {
                     Button {
-                        state.nativeInput = ""
+                        state.nativeInput = Copy.empty
                     } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 10, weight: .semibold))
@@ -305,7 +305,6 @@ struct NativeToForeignModeView: View {
                                 withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
                                     state.selectedTone = tone
                                 }
-                                state.performHaptic(.alignment)
                             } label: {
                                 Text(tone.label)
                                     .font(.system(size: 11.5, weight: active ? .semibold : .medium))
@@ -400,7 +399,7 @@ private struct AlternativeRow: View {
 
 struct ImageModeView: View {
     @Bindable var state: LueurState
-    private let sample = ImageTranslationResult.sample
+    private var sample: ImageTranslationResult { ImageTranslationResult.sample }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -431,13 +430,14 @@ struct ImageModeView: View {
                         .background(Capsule().fill(.primary.opacity(0.07)))
 
                     Text(
-                        LueurCopy.Format.pixelDimensions(
-                            width: Int(state.capturePixelSize.width),
-                            height: Int(state.capturePixelSize.height)
+                        Copy.format(
+                            .formatPixelDimensions,
+                            Int(state.capturePixelSize.width),
+                            Int(state.capturePixelSize.height)
                         )
                     )
-                        .font(.system(size: 11.5, design: .monospaced))
-                        .foregroundStyle(.tertiary)
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .foregroundStyle(.tertiary)
                 }
 
                 Spacer()
@@ -488,7 +488,7 @@ struct ImageModeView: View {
                         HStack(spacing: 5) {
                             Text(pair.original)
                                 .foregroundStyle(.secondary)
-                            Text(LueurCopy.Format.middleDot)
+                            Text(Copy.text(.formatMiddleDot))
                                 .foregroundStyle(.tertiary)
                             Text(pair.translated)
                                 .foregroundStyle(.primary.opacity(0.88))
@@ -519,7 +519,7 @@ private struct SimulatedCapturePreview: View {
                 endPoint: .bottomTrailing
             )
             VStack(alignment: .leading, spacing: 4) {
-                Text(LueurCopy.Capture.simulatedPreviewTitle)
+                Text(Copy.text(.captureSimulatedPreviewTitle))
                     .font(.system(size: 8.5, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.9))
                 RoundedRectangle(cornerRadius: 2)

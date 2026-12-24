@@ -10,19 +10,10 @@ enum LueurMode: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var label: String {
         switch self {
-        case .word: LueurCopy.Mode.word
-        case .foreignToNative: LueurCopy.Mode.foreignToNative
-        case .nativeToForeign: LueurCopy.Mode.nativeToForeign
-        case .image: LueurCopy.Mode.image
-        }
-    }
-
-    var keyHint: String {
-        switch self {
-        case .word: LueurCopy.Mode.KeyHint.word
-        case .foreignToNative: LueurCopy.Mode.KeyHint.foreignToNative
-        case .nativeToForeign: LueurCopy.Mode.KeyHint.nativeToForeign
-        case .image: LueurCopy.Mode.KeyHint.image
+        case .word: Copy.text(.modeWordLabel)
+        case .foreignToNative: Copy.text(.modeForeignToNativeLabel)
+        case .nativeToForeign: Copy.text(.modeNativeToForeignLabel)
+        case .image: Copy.text(.modeImageLabel)
         }
     }
 
@@ -46,55 +37,56 @@ enum ExpressionTone: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var label: String {
         switch self {
-        case .natural: LueurCopy.Tone.natural
-        case .casual: LueurCopy.Tone.casual
-        case .formal: LueurCopy.Tone.formal
-        case .concise: LueurCopy.Tone.concise
+        case .natural: Copy.text(.toneNatural)
+        case .casual: Copy.text(.toneCasual)
+        case .formal: Copy.text(.toneFormal)
+        case .concise: Copy.text(.toneConcise)
         }
     }
 }
 
-// MARK: - Optical Symbol Glyphs (Silent Guidance)
+// MARK: - Optical Symbol Glyphs (Balanced Inside Circular & Capsule Droplets)
 
 struct ModeGlyph: View {
     let mode: LueurMode
-    var size: CGFloat = 17
+    var size: CGFloat = 16
     var isActive: Bool = false
 
     var body: some View {
         Group {
             switch mode {
             case .word:
-                Text(LueurCopy.Mode.Glyph.word)
-                    .font(.system(size: size * 0.92, weight: .semibold, design: .rounded))
-                    .tracking(-0.6)
+                Text(Copy.text(.modeGlyphWord))
+                    .font(.system(size: size * 0.94, weight: .semibold, design: .rounded))
+                    .tracking(-0.5)
             case .foreignToNative:
-                HStack(spacing: 1.5) {
-                    Text(LueurCopy.Mode.Glyph.latin)
-                        .font(.system(size: size * 0.66, weight: .semibold, design: .rounded))
+                HStack(spacing: 1) {
+                    Text(Copy.text(.modeGlyphLatin))
+                        .font(.system(size: size * 0.56, weight: .semibold, design: .rounded))
                         .opacity(0.68)
                     Image(systemName: "arrow.right")
-                        .font(.system(size: size * 0.42, weight: .bold))
+                        .font(.system(size: size * 0.34, weight: .bold))
                         .opacity(0.55)
-                    Text(LueurCopy.Mode.Glyph.native)
-                        .font(.system(size: size * 0.70, weight: .semibold))
+                    Text(Copy.text(.modeGlyphNative))
+                        .font(.system(size: size * 0.62, weight: .semibold))
                 }
             case .nativeToForeign:
-                HStack(spacing: 1.5) {
-                    Text(LueurCopy.Mode.Glyph.native)
-                        .font(.system(size: size * 0.66, weight: .semibold))
+                HStack(spacing: 1) {
+                    Text(Copy.text(.modeGlyphNative))
+                        .font(.system(size: size * 0.58, weight: .semibold))
                         .opacity(0.68)
                     Image(systemName: "arrow.right")
-                        .font(.system(size: size * 0.42, weight: .bold))
+                        .font(.system(size: size * 0.34, weight: .bold))
                         .opacity(0.55)
-                    Text(LueurCopy.Mode.Glyph.latin)
-                        .font(.system(size: size * 0.70, weight: .semibold, design: .rounded))
+                    Text(Copy.text(.modeGlyphLatin))
+                        .font(.system(size: size * 0.60, weight: .semibold, design: .rounded))
                 }
             case .image:
                 Image(systemName: "viewfinder")
                     .font(.system(size: size * 0.96, weight: .medium))
             }
         }
+        .fixedSize()
         .foregroundStyle(.primary)
         .opacity(isActive ? 1.0 : 0.86)
     }
@@ -119,53 +111,77 @@ struct WordResult: Sendable {
     static func preview(for query: String) -> WordResult {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let key = trimmed.lowercased()
-        let copy = LueurCopy.Preview.Word.self
 
-        if key.isEmpty || key == copy.ephemeralHeadword {
+        let ephemeral = Copy.text(.previewWordEphemeralHeadword)
+        let lueur = Copy.text(.previewWordLueurHeadword)
+        let serendipity = Copy.text(.previewWordSerendipityHeadword)
+
+        if key.isEmpty || key == ephemeral {
             return WordResult(
-                headword: copy.ephemeralHeadword,
-                phonetic: copy.ephemeralPhonetic,
+                headword: ephemeral,
+                phonetic: Copy.text(.previewWordEphemeralPhonetic),
                 senses: [
-                    WordSense(partOfSpeech: copy.ephemeralPosAdj, meaning: copy.ephemeralMeaningAdj),
-                    WordSense(partOfSpeech: copy.ephemeralPosNoun, meaning: copy.ephemeralMeaningNoun)
+                    WordSense(
+                        partOfSpeech: Copy.text(.previewWordEphemeralPosAdj),
+                        meaning: Copy.text(.previewWordEphemeralMeaningAdj)
+                    ),
+                    WordSense(
+                        partOfSpeech: Copy.text(.previewWordEphemeralPosNoun),
+                        meaning: Copy.text(.previewWordEphemeralMeaningNoun)
+                    )
                 ],
-                exampleEn: copy.ephemeralExampleEn,
-                exampleZh: copy.ephemeralExampleZh,
-                highlightToken: copy.ephemeralHeadword
+                exampleEn: Copy.text(.previewWordEphemeralExampleEn),
+                exampleZh: Copy.text(.previewWordEphemeralExampleZh),
+                highlightToken: ephemeral
             )
-        } else if key == copy.lueurHeadword {
+        } else if key == lueur {
             return WordResult(
-                headword: copy.lueurHeadword,
-                phonetic: copy.lueurPhonetic,
+                headword: lueur,
+                phonetic: Copy.text(.previewWordLueurPhonetic),
                 senses: [
-                    WordSense(partOfSpeech: copy.lueurPosNounF, meaning: copy.lueurMeaningNounF),
-                    WordSense(partOfSpeech: copy.lueurPosFig, meaning: copy.lueurMeaningFig)
+                    WordSense(
+                        partOfSpeech: Copy.text(.previewWordLueurPosNounF),
+                        meaning: Copy.text(.previewWordLueurMeaningNounF)
+                    ),
+                    WordSense(
+                        partOfSpeech: Copy.text(.previewWordLueurPosFig),
+                        meaning: Copy.text(.previewWordLueurMeaningFig)
+                    )
                 ],
-                exampleEn: copy.lueurExampleFr,
-                exampleZh: copy.lueurExampleZh,
-                highlightToken: copy.lueurHeadword
+                exampleEn: Copy.text(.previewWordLueurExampleFr),
+                exampleZh: Copy.text(.previewWordLueurExampleZh),
+                highlightToken: lueur
             )
-        } else if key == copy.serendipityHeadword {
+        } else if key == serendipity {
             return WordResult(
-                headword: copy.serendipityHeadword,
-                phonetic: copy.serendipityPhonetic,
+                headword: serendipity,
+                phonetic: Copy.text(.previewWordSerendipityPhonetic),
                 senses: [
-                    WordSense(partOfSpeech: copy.ephemeralPosNoun, meaning: copy.serendipityMeaning)
+                    WordSense(
+                        partOfSpeech: Copy.text(.previewWordEphemeralPosNoun),
+                        meaning: Copy.text(.previewWordSerendipityMeaning)
+                    )
                 ],
-                exampleEn: copy.serendipityExampleEn,
-                exampleZh: copy.serendipityExampleZh,
-                highlightToken: copy.serendipityHeadword
+                exampleEn: Copy.text(.previewWordSerendipityExampleEn),
+                exampleZh: Copy.text(.previewWordSerendipityExampleZh),
+                highlightToken: serendipity
             )
         } else {
             return WordResult(
                 headword: trimmed,
-                phonetic: copy.prototypePhonetic,
+                phonetic: Copy.text(.previewWordPrototypePhonetic),
                 senses: [
-                    WordSense(partOfSpeech: copy.prototypePosAI, meaning: copy.dynamicMeaning(for: trimmed)),
-                    WordSense(partOfSpeech: copy.prototypePosContext, meaning: copy.prototypeContextMeaning)
+                    WordSense(
+                        partOfSpeech: Copy.text(.previewWordPrototypePosAI),
+                        meaning: Copy.format(.previewWordPrototypeDynamicMeaning, trimmed)
+                    ),
+                    WordSense(
+                        partOfSpeech: Copy.text(.previewWordPrototypePosCtx),
+                        meaning: Copy.text(.previewWordPrototypeCtxMeaning)
+                    )
                 ],
-                exampleEn: copy.dynamicExampleEn(for: trimmed),
-                exampleZh: copy.prototypeExampleZh,
+                exampleEn: Copy.format(.previewWordPrototypeDynamicExampleEn, trimmed),
+                exampleZh: Copy.text(.previewWordPrototypeExampleZh),
                 highlightToken: trimmed
             )
         }
@@ -180,25 +196,24 @@ struct ForeignSentenceResult: Sendable {
 
     static func preview(for text: String, targetLang: String) -> ForeignSentenceResult {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let copy = LueurCopy.Preview.ForeignSentence.self
 
-        if trimmed.isEmpty || trimmed.contains(copy.defaultTriggerPhrase) {
+        if trimmed.isEmpty || trimmed.contains(Copy.text(.previewForeignDefaultTrigger)) {
             return ForeignSentenceResult(
-                sourceLang: LueurCopy.Language.englishShort,
+                sourceLang: Copy.text(.languageEnShort),
                 targetLang: targetLang,
-                translation: copy.defaultTranslation,
+                translation: Copy.text(.previewForeignDefaultTranslation),
                 notes: [
-                    (copy.note1Term, copy.note1Explanation),
-                    (copy.note2Term, copy.note2Explanation)
+                    (Copy.text(.previewForeignNote1Term), Copy.text(.previewForeignNote1Explanation)),
+                    (Copy.text(.previewForeignNote2Term), Copy.text(.previewForeignNote2Explanation))
                 ]
             )
         }
         return ForeignSentenceResult(
-            sourceLang: LueurCopy.Language.englishShort,
+            sourceLang: Copy.text(.languageEnShort),
             targetLang: targetLang,
-            translation: copy.dynamicTranslation(for: trimmed),
+            translation: Copy.format(.previewForeignDynamicTranslation, trimmed),
             notes: [
-                (copy.dynamicNoteTerm, copy.dynamicNoteExplanation)
+                (Copy.text(.previewForeignDynamicNoteTerm), Copy.text(.previewForeignDynamicNoteExplanation))
             ]
         )
     }
@@ -210,30 +225,29 @@ struct NativeExpressionResult: Sendable {
 
     static func preview(for text: String, tone: ExpressionTone) -> NativeExpressionResult {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let copy = LueurCopy.Preview.NativeExpression.self
-        let isDefault = trimmed.isEmpty || trimmed.contains(copy.defaultTriggerKeyword)
+        let isDefault = trimmed.isEmpty || trimmed.contains(Copy.text(.previewNativeDefaultTrigger))
 
         if isDefault {
             switch tone {
             case .natural:
                 return NativeExpressionResult(
-                    primary: copy.naturalPrimary,
-                    alternatives: [copy.naturalAlt1, copy.naturalAlt2]
+                    primary: Copy.text(.previewNativeNaturalPrimary),
+                    alternatives: [Copy.text(.previewNativeNaturalAlt1), Copy.text(.previewNativeNaturalAlt2)]
                 )
             case .casual:
                 return NativeExpressionResult(
-                    primary: copy.casualPrimary,
-                    alternatives: [copy.casualAlt1, copy.casualAlt2]
+                    primary: Copy.text(.previewNativeCasualPrimary),
+                    alternatives: [Copy.text(.previewNativeCasualAlt1), Copy.text(.previewNativeCasualAlt2)]
                 )
             case .formal:
                 return NativeExpressionResult(
-                    primary: copy.formalPrimary,
-                    alternatives: [copy.formalAlt1, copy.formalAlt2]
+                    primary: Copy.text(.previewNativeFormalPrimary),
+                    alternatives: [Copy.text(.previewNativeFormalAlt1), Copy.text(.previewNativeFormalAlt2)]
                 )
             case .concise:
                 return NativeExpressionResult(
-                    primary: copy.concisePrimary,
-                    alternatives: [copy.conciseAlt1, copy.conciseAlt2]
+                    primary: Copy.text(.previewNativeConcisePrimary),
+                    alternatives: [Copy.text(.previewNativeConciseAlt1), Copy.text(.previewNativeConciseAlt2)]
                 )
             }
         }
@@ -241,23 +255,23 @@ struct NativeExpressionResult: Sendable {
         switch tone {
         case .natural:
             return NativeExpressionResult(
-                primary: copy.dynamicNaturalPrimary(for: trimmed),
-                alternatives: [copy.dynamicNaturalAlt1, copy.dynamicNaturalAlt2]
+                primary: Copy.format(.previewNativeDynamicNaturalPrimary, trimmed),
+                alternatives: [Copy.text(.previewNativeDynamicNaturalAlt1), Copy.text(.previewNativeDynamicNaturalAlt2)]
             )
         case .casual:
             return NativeExpressionResult(
-                primary: copy.dynamicCasualPrimary(for: trimmed),
-                alternatives: [copy.dynamicCasualAlt1]
+                primary: Copy.format(.previewNativeDynamicCasualPrimary, trimmed),
+                alternatives: [Copy.text(.previewNativeDynamicCasualAlt1)]
             )
         case .formal:
             return NativeExpressionResult(
-                primary: copy.dynamicFormalPrimary(for: trimmed),
-                alternatives: [copy.dynamicFormalAlt1]
+                primary: Copy.format(.previewNativeDynamicFormalPrimary, trimmed),
+                alternatives: [Copy.text(.previewNativeDynamicFormalAlt1)]
             )
         case .concise:
             return NativeExpressionResult(
-                primary: copy.dynamicConcisePrimary(for: trimmed),
-                alternatives: [copy.dynamicConciseAlt1]
+                primary: Copy.format(.previewNativeDynamicConcisePrimary, trimmed),
+                alternatives: [Copy.text(.previewNativeDynamicConciseAlt1)]
             )
         }
     }
@@ -268,12 +282,14 @@ struct ImageTranslationResult: Sendable {
     let translation: String
     let blocks: [(original: String, translated: String)]
 
-    static let sample = ImageTranslationResult(
-        detectedSource: LueurCopy.Preview.ImageTranslation.detectedSource,
-        translation: LueurCopy.Preview.ImageTranslation.translation,
-        blocks: [
-            (LueurCopy.Preview.ImageTranslation.block1Original, LueurCopy.Preview.ImageTranslation.block1Translated),
-            (LueurCopy.Preview.ImageTranslation.block2Original, LueurCopy.Preview.ImageTranslation.block2Translated)
-        ]
-    )
+    static var sample: ImageTranslationResult {
+        ImageTranslationResult(
+            detectedSource: Copy.text(.previewImageDetectedSource),
+            translation: Copy.text(.previewImageTranslation),
+            blocks: [
+                (Copy.text(.previewImageBlock1Original), Copy.text(.previewImageBlock1Translated)),
+                (Copy.text(.previewImageBlock2Original), Copy.text(.previewImageBlock2Translated))
+            ]
+        )
+    }
 }

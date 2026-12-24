@@ -1,0 +1,170 @@
+/* App */
+"app.name" = "Lueur";
+
+/* Menu Bar */
+"menubar.summon" = "呼出 Lueur";
+"menubar.settings" = "设置…";
+"menubar.quit" = "退出 Lueur";
+
+/* Modes */
+"mode.word.label" = "查词";
+"mode.foreign_to_native.label" = "读外文";
+"mode.native_to_foreign.label" = "写外文";
+"mode.image.label" = "译图";
+
+"mode.glyph.word" = "Aa";
+"mode.glyph.latin" = "A";
+"mode.glyph.native" = "文";
+
+"mode.prompt.word" = "Aa";
+"mode.prompt.foreign_to_native" = "A → 文";
+"mode.prompt.native_to_foreign" = "文 → A";
+
+/* Expression Tones */
+"tone.natural" = "Natural";
+"tone.casual" = "Casual";
+"tone.formal" = "Formal";
+"tone.concise" = "Concise";
+
+/* Feedback */
+"feedback.copied" = "已复制";
+
+/* Capture Overlay */
+"capture.escape_badge" = "⎋";
+"capture.simulated_preview_title" = "Dynamic Refraction";
+
+/* Settings */
+"settings.section.shortcut" = "呼出快捷键";
+"settings.section.language" = "语言";
+"settings.section.experience" = "体验";
+
+"settings.global_shortcut" = "全局呼出";
+"settings.recording_shortcut" = "按下组合键…";
+"settings.native_language" = "母语";
+"settings.default_foreign_language" = "默认外语";
+"settings.auto_prefill_selection" = "自动带入选中文本";
+
+/* Languages */
+"language.zh_hans.name" = "简体中文";
+"language.zh_hant.name" = "繁體中文";
+"language.ja.name" = "日本語";
+"language.en.name" = "English";
+"language.fr.name" = "Français";
+
+"language.zh_hans.short" = "简中";
+"language.zh_hant.short" = "繁中";
+"language.ja.native_short" = "日";
+"language.en.short" = "EN";
+"language.ja.foreign_short" = "JA";
+"language.fr.short" = "FR";
+
+/* Alerts */
+"alert.confirm" = "好";
+"alert.cancel" = "取消";
+"alert.open_system_settings" = "前往系统设置";
+
+"alert.screen_capture.title" = "需要屏幕录制权限";
+"alert.screen_capture.message" = "开启后即可框选屏幕任意区域进行译图。";
+
+"alert.shortcut_conflict.title" = "快捷键已被占用";
+"alert.shortcut_conflict.message" = "请换一组不冲突的组合键。";
+
+"alert.translation_failed.title" = "暂时无法翻译";
+"alert.translation_failed.message" = "请检查网络或 AI 引擎配置后重试。";
+
+/* Shortcut Key Names */
+"key.control" = "⌃";
+"key.option" = "⌥";
+"key.shift" = "⇧";
+"key.command" = "⌘";
+"key.space" = "Space";
+"key.return" = "↩";
+"key.tab" = "⇥";
+"key.escape" = "⎋";
+"key.delete" = "⌫";
+"key.fallback_format" = "Key%u";
+
+/* Formats */
+"format.middle_dot" = "·";
+"format.sense_separator" = "；";
+"format.language_pair" = "%@ → %@";
+"format.pixel_dimensions" = "%d × %d";
+"format.sense_line" = "%@ %@";
+
+/* Prototype Preview Data */
+"preview.default_word_query" = "ephemeral";
+"preview.default_foreign_input" = "Good design is as little design as possible — it leaves room for the content to breathe.";
+"preview.default_native_input" = "这个交互先别写死，我们先跑个高保真原型看看手感。";
+
+"preview.word.ephemeral.headword" = "ephemeral";
+"preview.word.ephemeral.phonetic" = "/ɪˈfem.ər.əl/";
+"preview.word.ephemeral.pos_adj" = "adj.";
+"preview.word.ephemeral.meaning_adj" = "短暂的；转瞬即逝的；朝生暮死的";
+"preview.word.ephemeral.pos_noun" = "n.";
+"preview.word.ephemeral.meaning_noun" = "短暂存在的事物；蜉蝣类";
+"preview.word.ephemeral.example_en" = "Liquid light feels ephemeral, shifting with every subtle motion.";
+"preview.word.ephemeral.example_zh" = "流动的光影转瞬即逝，随每一次细微移动而变化。";
+
+"preview.word.lueur.headword" = "lueur";
+"preview.word.lueur.phonetic" = "/lɥœʁ/  · FR";
+"preview.word.lueur.pos_noun_f" = "n.f.";
+"preview.word.lueur.meaning_noun_f" = "微光；隐约的光芒；一线光亮";
+"preview.word.lueur.pos_fig" = "fig.";
+"preview.word.lueur.meaning_fig" = "一丝希望；灵光一闪";
+"preview.word.lueur.example_fr" = "Une douce lueur glisse sous l'encoche de l'écran.";
+"preview.word.lueur.example_zh" = "一抹柔和的微光自屏幕刘海下方缓缓滑出。";
+
+"preview.word.serendipity.headword" = "serendipity";
+"preview.word.serendipity.phonetic" = "/ˌser.ənˈdɪp.ə.ti/";
+"preview.word.serendipity.meaning" = "意外发现珍奇事物的运气；机缘巧合";
+"preview.word.serendipity.example_en" = "Finding the right interaction felt like pure serendipity.";
+"preview.word.serendipity.example_zh" = "找到恰如其分的交互方式，宛如一场纯粹的机缘巧合。";
+
+"preview.word.prototype.phonetic" = "/ˈprəʊ.tə.taɪp/";
+"preview.word.prototype.pos_ai" = "AI";
+"preview.word.prototype.pos_ctx" = "ctx.";
+"preview.word.prototype.ctx_meaning" = "支持单词、惯用短语与专业术语语境拆解";
+"preview.word.prototype.example_zh" = "接入 AI 引擎后，将自动匹配最贴合语境的例句与释义。";
+"preview.word.prototype.dynamic_meaning" = "“%@” 的实时释义将在此处流式呈现";
+"preview.word.prototype.dynamic_example_en" = "Context-aware phrasing for “%@” appears cleanly here.";
+
+"preview.foreign.default_trigger" = "Good design is as little design as possible";
+"preview.foreign.default_translation" = "好的设计是尽可能少的设计——它为内容留出呼吸的空间。";
+"preview.foreign.note1.term" = "as little … as possible";
+"preview.foreign.note1.explanation" = "极简克制的经典句式，强调“恰到好处而非堆砌”";
+"preview.foreign.note2.term" = "room to breathe";
+"preview.foreign.note2.explanation" = "字面为呼吸空间，设计语境指视觉留白与松弛感";
+"preview.foreign.dynamic_note.term" = "语境微注";
+"preview.foreign.dynamic_note.explanation" = "遇到俚语或长难表达时，仅轻量点出 1–2 个关键处";
+"preview.foreign.dynamic_translation" = "「%@」的自然母语译文将在此作为视觉主角流式呈现。";
+
+"preview.native.default_trigger" = "高保真原型";
+"preview.native.natural.primary" = "Let’s not lock down the interaction yet — let’s build a high-fidelity prototype first and see how it feels.";
+"preview.native.natural.alt1" = "Before committing to this flow, let’s spin up a quick prototype to test the feel.";
+"preview.native.natural.alt2" = "Let’s keep the interaction flexible and feel it out with a live prototype first.";
+"preview.native.casual.primary" = "Don’t hardcode the interaction just yet — let’s throw together a quick prototype and feel it out.";
+"preview.native.casual.alt1" = "Let’s mock this up real quick first and see if the vibe is right.";
+"preview.native.casual.alt2" = "Hold off on locking this in; let’s play with a prototype first.";
+"preview.native.formal.primary" = "Let us defer finalizing the interaction model until we evaluate a high-fidelity prototype.";
+"preview.native.formal.alt1" = "We should validate the tactile experience with a prototype before committing to implementation.";
+"preview.native.formal.alt2" = "I recommend prototyping the interaction first to verify the design direction.";
+"preview.native.concise.primary" = "Prototype the interaction first — let’s feel it before locking it in.";
+"preview.native.concise.alt1" = "Let’s prototype and feel it out first.";
+"preview.native.concise.alt2" = "Test the feel with a quick prototype first.";
+
+"preview.native.dynamic.natural.primary" = "Natural idiomatic rendering of “%@” ready to copy.";
+"preview.native.dynamic.natural.alt1" = "Alternative conversational phrasing for the same intent.";
+"preview.native.dynamic.natural.alt2" = "A slightly softer phrasing suitable for Slack or teammates.";
+"preview.native.dynamic.casual.primary" = "Super relaxed, everyday way to say “%@”.";
+"preview.native.dynamic.casual.alt1" = "Short spoken variant you’d actually use in chat.";
+"preview.native.dynamic.formal.primary" = "Polished, professional expression of “%@” for email or docs.";
+"preview.native.dynamic.formal.alt1" = "Executive-ready phrasing with clear, measured tone.";
+"preview.native.dynamic.concise.primary" = "Tight, punchy version of “%@”.";
+"preview.native.dynamic.concise.alt1" = "Minimal headline-style phrasing.";
+
+"preview.image.detected_source" = "UI · EN → 简中";
+"preview.image.translation" = "Liquid Glass 材质在界面表层折射背景光线，随指针移动实时响应，将视觉焦点毫无干扰地还给内容本身。";
+"preview.image.block1.original" = "Dynamic Refraction";
+"preview.image.block1.translated" = "实时光学折射";
+"preview.image.block2.original" = "Quiet Guidance";
+"preview.image.block2.translated" = "无言的视觉引导";

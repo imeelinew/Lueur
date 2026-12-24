@@ -8,9 +8,9 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section(LueurCopy.Settings.Section.shortcut) {
+            Section(Copy.text(.settingsSectionShortcut)) {
                 HStack {
-                    Text(LueurCopy.Settings.globalShortcut)
+                    Text(Copy.text(.settingsGlobalShortcut))
                     Spacer()
 
                     Button {
@@ -18,7 +18,7 @@ struct SettingsView: View {
                     } label: {
                         HStack(spacing: 4) {
                             if isRecordingShortcut {
-                                Text(LueurCopy.Settings.recordingShortcut)
+                                Text(Copy.text(.settingsRecordingShortcut))
                                     .font(.system(size: 12, weight: .medium))
                                     .foregroundStyle(.primary)
                             } else {
@@ -58,27 +58,26 @@ struct SettingsView: View {
                 }
             }
 
-            Section(LueurCopy.Settings.Section.language) {
-                Picker(LueurCopy.Settings.nativeLanguage, selection: $state.targetNativeLang) {
-                    Text(LueurCopy.Language.simplifiedChineseName).tag(LueurCopy.Language.simplifiedChineseShort)
-                    Text(LueurCopy.Language.traditionalChineseName).tag(LueurCopy.Language.traditionalChineseShort)
-                    Text(LueurCopy.Language.japaneseName).tag(LueurCopy.Language.japaneseShort)
+            Section(Copy.text(.settingsSectionLanguage)) {
+                Picker(Copy.text(.settingsNativeLanguage), selection: $state.targetNativeLang) {
+                    Text(Copy.text(.languageZhHansName)).tag(Copy.text(.languageZhHansShort))
+                    Text(Copy.text(.languageZhHantName)).tag(Copy.text(.languageZhHantShort))
+                    Text(Copy.text(.languageJaName)).tag(Copy.text(.languageJaNativeShort))
                 }
 
-                Picker(LueurCopy.Settings.defaultForeignLanguage, selection: $state.targetForeignLang) {
-                    Text(LueurCopy.Language.englishName).tag(LueurCopy.Language.englishShort)
-                    Text(LueurCopy.Language.japaneseName).tag(LueurCopy.Language.japaneseForeignShort)
-                    Text(LueurCopy.Language.frenchName).tag(LueurCopy.Language.frenchShort)
+                Picker(Copy.text(.settingsDefaultForeignLanguage), selection: $state.targetForeignLang) {
+                    Text(Copy.text(.languageEnName)).tag(Copy.text(.languageEnShort))
+                    Text(Copy.text(.languageJaName)).tag(Copy.text(.languageJaForeignShort))
+                    Text(Copy.text(.languageFrName)).tag(Copy.text(.languageFrShort))
                 }
             }
 
-            Section(LueurCopy.Settings.Section.experience) {
-                Toggle(LueurCopy.Settings.hapticFeedback, isOn: $state.isHapticEnabled)
-                Toggle(LueurCopy.Settings.autoPrefillSelection, isOn: $state.autoPrefillSelection)
+            Section(Copy.text(.settingsSectionExperience)) {
+                Toggle(Copy.text(.settingsAutoPrefillSelection), isOn: $state.autoPrefillSelection)
             }
         }
         .formStyle(.grouped)
-        .frame(width: 380, height: 290)
+        .frame(width: 380, height: 260)
         .onDisappear {
             stopRecording()
         }

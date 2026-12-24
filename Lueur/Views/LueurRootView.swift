@@ -7,6 +7,7 @@ struct LueurRootView: View {
 
     @Namespace private var glassNS
     @State private var lastDragTranslation: CGSize = .zero
+    @State private var dropletFrames: [LueurMode: CGRect] = [:]
 
     private var isVisible: Bool {
         state.phase == .dock || state.activeMode != nil
@@ -23,7 +24,9 @@ struct LueurRootView: View {
                     }
                 }
 
-            GlassEffectContainer(spacing: 16) {
+            // spacing: 8 stays below the 12pt dock gap so resting circles remain pristine and undistorted,
+            // while still merging smoothly during notch emergence (spacing: -14).
+            GlassEffectContainer(spacing: 8) {
                 VStack(spacing: 12) {
                     if let activeMode = state.activeMode {
                         expandedStack(for: activeMode)
@@ -41,10 +44,10 @@ struct LueurRootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    // MARK: - 4 Liquid Glass Droplets (Spotlight-inspired Notch Emergence)
+    // MARK: - 4 Liquid Glass Droplets (Unified Zero-Conflict Hover Tracking)
 
     private var dropletDock: some View {
-        HStack(spacing: state.phase == .dock ? 10 : -14) {
+        HStack(spacing: state.phase == .dock ? 12 : -14) {
             ForEach(LueurMode.allCases) { mode in
                 let isFocused = state.focusedDockMode == mode
                 DropletButton(
@@ -52,27 +55,80 @@ struct LueurRootView: View {
                     isFocused: isFocused,
                     isMerged: state.phase != .dock,
                     namespace: glassNS,
-                    onHoverChanged: { hovering in
-                        withAnimation(.spring(response: 0.34, dampingFraction: 0.74)) {
-                            if hovering {
-                                if state.hoveredMode != mode {
-                                    state.hoveredMode = mode
-                                    state.keyboardFocusedMode = nil
-                                    state.performHaptic(.alignment)
-                                }
-                            } else if state.hoveredMode == mode {
-                                state.hoveredMode = nil
-                            }
-                        }
-                    },
                     onTap: {
                         state.selectMode(mode)
                     }
                 )
+                .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .named("lueur-dock"))
+                } action: { newFrame in
+                    dropletFrames[mode] = newFrame
+                }
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        .coordinateSpace(name: "lueur-dock")
+        .onContinuousHover(coordinateSpace: .named("lueur-dock")) { hoverPhase in
+            guard state.phase == .dock else { return }
+            switch hoverPhase {
+            case .active(let location):
+                updateHoveredMode(for: location)
+            case .ended:
+                if state.hoveredMode != nil {
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+                        state.hoveredMode = nil
+                    }
+                }
+            }
+        }
+    }
+
+    /// Deterministic hit-testing across all 4 droplet frames with sticky active lock & inter-droplet gap hysteresis.
+    private func updateHoveredMode(for point: CGPoint) {
+        let frames = LueurMode.allCases.compactMap { mode -> (LueurMode, CGRect)? in
+            guard let frame = dropletFrames[mode], !frame.isEmpty else { return nil }
+            return (mode, frame)
+        }
+        guard !frames.isEmpty else { return }
+
+        // 1. Direct hit test first (switching immediately when pointer enters another droplet)
+        if let directHit = frames.first(where: { $0.1.insetBy(dx: 0, dy: -4).contains(point) }) {
+            if state.hoveredMode != directHit.0 {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.76)) {
+                    state.hoveredMode = directHit.0
+                    state.keyboardFocusedMode = nil
+                }
+            }
+            return
+        }
+
+        // 2. If pointer is in the horizontal gap between droplets within the vertical band, keep current focus
+        let minX = frames.map { $0.1.minX }.min() ?? 0
+        let maxX = frames.map { $0.1.maxX }.max() ?? 0
+        let minY = (frames.map { $0.1.minY }.min() ?? 0) - 4
+        let maxY = (frames.map { $0.1.maxY }.max() ?? 0) + 4
+
+        let inDockBand = point.x >= minX && point.x <= maxX && point.y >= minY && point.y <= maxY
+        if inDockBand {
+            if state.hoveredMode == nil,
+               let nearest = frames.min(by: { abs($0.1.midX - point.x) < abs($1.1.midX - point.x) }) {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.76)) {
+                    state.hoveredMode = nearest.0
+                    state.keyboardFocusedMode = nil
+                }
+            }
+            return
+        }
+
+        // 3. Pointer left the dock band
+        if state.hoveredMode != nil {
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+                state.hoveredMode = nil
+            }
+        }
     }
 
     // MARK: - Expanded Liquid Glass Workspace
@@ -119,7 +175,6 @@ struct LueurRootView: View {
                         state.isPinned.toggle()
                     }
                     state.onTogglePin?(state.isPinned)
-                    state.performHaptic(.alignment)
                 } label: {
                     Image(systemName: state.isPinned ? "pin.fill" : "pin")
                         .font(.system(size: 11, weight: .semibold))
@@ -158,7 +213,7 @@ struct LueurRootView: View {
                     HStack(spacing: 5) {
                         Image(systemName: "checkmark")
                             .font(.system(size: 10, weight: .bold))
-                        Text(LueurCopy.Feedback.copied)
+                        Text(Copy.text(.feedbackCopied))
                             .font(.system(size: 11, weight: .medium))
                     }
                     .foregroundStyle(.primary)
@@ -190,21 +245,27 @@ struct LueurRootView: View {
 
 // MARK: - Single Liquid Glass Droplet
 
+private struct DropletPressButtonStyle: ButtonStyle {
+    let isFocused: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.94 : (isFocused ? 1.03 : 1.0))
+            .animation(.spring(response: 0.24, dampingFraction: 0.72), value: configuration.isPressed)
+    }
+}
+
 private struct DropletButton: View {
     let mode: LueurMode
     let isFocused: Bool
     let isMerged: Bool
     let namespace: Namespace.ID
-    let onHoverChanged: (Bool) -> Void
     let onTap: () -> Void
-
-    @State private var isPressed = false
 
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: isFocused ? 8 : 0) {
                 ModeGlyph(mode: mode, size: 16, isActive: isFocused)
-                    .frame(width: 24, height: 24)
 
                 if isFocused {
                     Text(mode.label)
@@ -212,46 +273,23 @@ private struct DropletButton: View {
                         .foregroundStyle(.primary)
                         .fixedSize()
                         .transition(.asymmetric(
-                            insertion: .opacity.combined(with: .scale(scale: 0.86, anchor: .leading)),
+                            insertion: .opacity.combined(with: .scale(scale: 0.88, anchor: .leading)),
                             removal: .opacity
                         ))
-
-                    Text(mode.keyHint)
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 17, height: 17)
-                        .background(Circle().fill(.primary.opacity(0.08)))
-                        .transition(.opacity.combined(with: .scale(scale: 0.7)))
                 }
             }
-            .padding(.horizontal, isFocused ? 14 : 10)
-            .frame(height: 44)
-            .frame(minWidth: 44)
+            .padding(.horizontal, isFocused ? 16 : 0)
+            .frame(minWidth: 46, minHeight: 46, maxHeight: 46)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
-        .scaleEffect(isPressed ? 0.94 : (isFocused ? 1.03 : 1.0))
+        .buttonStyle(DropletPressButtonStyle(isFocused: isFocused))
         .glassEffect(
             isFocused
-                ? .regular.tint(mode.accentTint.opacity(0.14)).interactive()
+                ? .regular.tint(mode.accentTint.opacity(0.16)).interactive()
                 : .regular.interactive(),
             in: Capsule()
         )
         .glassEffectID(mode.id, in: namespace)
         .glassEffectUnion(id: isMerged ? "notch-origin" : mode.id, namespace: namespace)
-        .onHover { hovering in
-            onHoverChanged(hovering)
-        }
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in
-                    if !isPressed {
-                        withAnimation(.easeOut(duration: 0.1)) { isPressed = true }
-                    }
-                }
-                .onEnded { _ in
-                    withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) { isPressed = false }
-                }
-        )
     }
 }

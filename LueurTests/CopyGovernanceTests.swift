@@ -4,15 +4,12 @@ import XCTest
 
 final class CopyGovernanceTests: XCTestCase {
 
-    // MARK: - Production Codebase Enforcement
+    // MARK: - 1. Zero Hardcoded Copy Across ALL Swift Files in Lueur/
 
-    func testNoHardcodedCopyOutsideCentralizedCopyDirectory() throws {
+    func testNoHardcodedCopyInAnySwiftFile() throws {
         let repoRoot = Self.repositoryRootURL()
         let sourceRoot = repoRoot.appendingPathComponent("Lueur")
-        let copyDirectory = sourceRoot.appendingPathComponent("Copy").standardizedFileURL
-
         let swiftFiles = try Self.collectSwiftFiles(under: sourceRoot)
-            .filter { !$0.standardizedFileURL.path.hasPrefix(copyDirectory.path + "/") }
 
         XCTAssertFalse(swiftFiles.isEmpty, "Expected Swift source files under Lueur/ to scan.")
 
@@ -29,15 +26,76 @@ final class CopyGovernanceTests: XCTestCase {
                 .joined(separator: "\n")
             XCTFail(
                 """
-                Found \(violations.count) hardcoded copy violation(s) outside Lueur/Copy/.
-                Move all user-facing text, labels, prompts, and alerts into Lueur/Copy/LueurCopy.swift:
+                Found \(violations.count) hardcoded copy violation(s) in Swift source code.
+                All user-facing copy, labels, prompts, and alerts must live exclusively in Lueur/Copy/LueurCopy.strings \
+                and be referenced via Copy.text(.key) / Copy.format(.key, ...):
                 \(report)
                 """
             )
         }
     }
 
-    // MARK: - Scanner Self-Tests (Proves Violations Are Caught Accurately)
+    // MARK: - 2. Strict 1-to-1 Bijection Between CopyKey and LueurCopy.strings
+
+    func testCopyStringsCatalogMatchesCopyKeyExactly() throws {
+        let stringsURL = Self.repositoryRootURL()
+            .appendingPathComponent("Lueur/Copy/LueurCopy.strings")
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: stringsURL.path), "LueurCopy.strings is missing.")
+
+        let rawContent = try String(contentsOf: stringsURL, encoding: .utf8)
+        let rawData = try Data(contentsOf: stringsURL)
+
+        // Check duplicate keys in raw .strings file (PropertyListSerialization silently overwrites duplicates)
+        let duplicateKeys = Self.findDuplicateKeys(inStringsFile: rawContent)
+        XCTAssertTrue(
+            duplicateKeys.isEmpty,
+            "Duplicate keys found in LueurCopy.strings: \(duplicateKeys.joined(separator: ", "))"
+        )
+
+        // Parse with Foundation's native .strings parser
+        let plist = try PropertyListSerialization.propertyList(from: rawData, options: [], format: nil)
+        guard let table = plist as? [String: String] else {
+            XCTFail("LueurCopy.strings did not parse as a [String: String] dictionary.")
+            return
+        }
+
+        let declaredKeys = Set(CopyKey.allCases.map(\.rawValue))
+        let catalogKeys = Set(table.keys)
+
+        let missingInStrings = declaredKeys.subtracting(catalogKeys).sorted()
+        XCTAssertTrue(
+            missingInStrings.isEmpty,
+            "CopyKey cases missing from LueurCopy.strings:\n  - \(missingInStrings.joined(separator: "\n  - "))"
+        )
+
+        let orphanInStrings = catalogKeys.subtracting(declaredKeys).sorted()
+        XCTAssertTrue(
+            orphanInStrings.isEmpty,
+            "Orphan keys in LueurCopy.strings not declared in CopyKey:\n  - \(orphanInStrings.joined(separator: "\n  - "))"
+        )
+
+        let emptyValues = table
+            .filter { $0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .map(\.key)
+            .sorted()
+        XCTAssertTrue(
+            emptyValues.isEmpty,
+            "Empty copy values in LueurCopy.strings: \(emptyValues.joined(separator: ", "))"
+        )
+
+        // Verify runtime bundle resolution for every single CopyKey
+        for key in CopyKey.allCases {
+            let resolved = Copy.text(key)
+            XCTAssertEqual(
+                resolved,
+                table[key.rawValue],
+                "Runtime bundle resolution mismatch for key '\(key.rawValue)'. Ensure LueurCopy.strings is in Copy Bundle Resources."
+            )
+        }
+    }
+
+    // MARK: - 3. Scanner Self-Tests (Proves Hardcoded Copy Fails Loudly)
 
     func testScannerDetectsHardcodedTextAlertsAndMessages() {
         let badSource = """
@@ -74,8 +132,8 @@ final class CopyGovernanceTests: XCTestCase {
         """
 
         let violations = CopyGovernanceScanner.scan(source: badSource, filePath: "Sample/BadView.swift")
-
         let lines = Set(violations.map(\.line))
+
         XCTAssertTrue(lines.contains(7), "Should catch hardcoded CJK literal")
         XCTAssertTrue(lines.contains(8), "Should catch hardcoded English prose message")
         XCTAssertTrue(lines.contains(12), "Should catch Text(\"Hello\")")
@@ -90,7 +148,7 @@ final class CopyGovernanceTests: XCTestCase {
         XCTAssertTrue(lines.contains(28), "Should catch NSAlert.addButton(withTitle:)")
     }
 
-    func testScannerAllowsCentralizedCopyAndTechnicalIdentifiers() {
+    func testScannerAllowsCopyKeyLookupsAndTechnicalIdentifiers() {
         let goodSource = """
         import SwiftUI
 
@@ -105,13 +163,13 @@ final class CopyGovernanceTests: XCTestCase {
             var body: some View {
                 VStack {
                     Image(systemName: "sparkles")
-                    Label(LueurCopy.Mode.word, systemImage: "viewfinder")
-                    Text(LueurCopy.Feedback.copied)
-                    Button(LueurCopy.MenuBar.quit) {}
-                    TextField(LueurCopy.empty, text: $query, prompt: Text(LueurCopy.Mode.Prompt.word))
+                    Label(Copy.text(.modeWordLabel), systemImage: "viewfinder")
+                    Text(Copy.text(.feedbackCopied))
+                    Button(Copy.text(.menubarQuit)) {}
+                    TextField(Copy.empty, text: $query, prompt: Text(Copy.text(.modePromptWord)))
                 }
-                .alert(LueurCopy.Alert.translationFailedTitle, isPresented: $showAlert) {
-                    Button(LueurCopy.Alert.confirm) {}
+                .alert(Copy.text(.alertTranslationFailedTitle), isPresented: $showAlert) {
+                    Button(Copy.text(.alertConfirm)) {}
                 }
             }
         }
@@ -119,32 +177,6 @@ final class CopyGovernanceTests: XCTestCase {
 
         let violations = CopyGovernanceScanner.scan(source: goodSource, filePath: "Sample/GoodView.swift")
         XCTAssertTrue(violations.isEmpty, "Unexpected violations on valid code: \(violations)")
-    }
-
-    func testCentralizedCopyDefinitionsAreValid() {
-        let requiredNonEmpty: [String] = [
-            LueurCopy.App.name,
-            LueurCopy.MenuBar.summon,
-            LueurCopy.MenuBar.settings,
-            LueurCopy.MenuBar.quit,
-            LueurCopy.Mode.word,
-            LueurCopy.Mode.foreignToNative,
-            LueurCopy.Mode.nativeToForeign,
-            LueurCopy.Mode.image,
-            LueurCopy.Feedback.copied,
-            LueurCopy.Settings.globalShortcut,
-            LueurCopy.Alert.confirm,
-            LueurCopy.Alert.cancel,
-            LueurCopy.Alert.screenCapturePermissionTitle,
-            LueurCopy.Alert.translationFailedTitle,
-        ]
-
-        for copy in requiredNonEmpty {
-            XCTAssertFalse(copy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        }
-
-        XCTAssertEqual(LueurCopy.Format.pixelDimensions(width: 420, height: 196), "420 × 196")
-        XCTAssertEqual(LueurCopy.Format.languagePair(source: "EN", target: "简中"), "EN → 简中")
     }
 
     // MARK: - Helpers
@@ -171,6 +203,22 @@ final class CopyGovernanceTests: XCTestCase {
         }
         return files.sorted { $0.path < $1.path }
     }
+
+    private static func findDuplicateKeys(inStringsFile content: String) -> [String] {
+        let regex = try! NSRegularExpression(pattern: #"^\s*"([^"]+)"\s*="#, options: [.anchorsMatchLines])
+        let fullRange = NSRange(content.startIndex..<content.endIndex, in: content)
+        var seen: Set<String> = []
+        var duplicates: Set<String> = []
+
+        for match in regex.matches(in: content, options: [], range: fullRange) {
+            guard let range = Range(match.range(at: 1), in: content) else { continue }
+            let key = String(content[range])
+            if !seen.insert(key).inserted {
+                duplicates.insert(key)
+            }
+        }
+        return duplicates.sorted()
+    }
 }
 
 // MARK: - Static Source Scanner
@@ -183,7 +231,6 @@ struct CopyViolation: Equatable {
 }
 
 enum CopyGovernanceScanner {
-    /// SwiftUI / AppKit UI & alert APIs that must receive copy from `LueurCopy` rather than inline string literals.
     private static let uiAndAlertPatterns: [(name: String, regex: NSRegularExpression)] = {
         let specs: [(String, String)] = [
             (
@@ -204,7 +251,6 @@ enum CopyGovernanceScanner {
             ),
         ]
         return specs.map { name, pattern in
-            // swiftlint:disable:next force_try
             (name, try! NSRegularExpression(pattern: pattern, options: []))
         }
     }()
@@ -242,7 +288,7 @@ enum CopyGovernanceScanner {
             )
         }
 
-        // Rule 1: UI / Alert APIs with inline string literals (evaluated across stripped full source to catch multiline calls)
+        // Rule 1: UI / Alert APIs with inline string literals
         let fullNSRange = NSRange(stripped.startIndex..<stripped.endIndex, in: stripped)
         for (ruleName, regex) in uiAndAlertPatterns {
             for match in regex.matches(in: stripped, options: [], range: fullNSRange) {
@@ -278,7 +324,6 @@ enum CopyGovernanceScanner {
         return count
     }
 
-    /// Removes `//` and nested `/* ... */` comments while respecting string literals and keeping `\n` intact.
     private static func stripCommentsPreservingLineNumbers(_ source: String) -> String {
         let chars = Array(source)
         var result: [Character] = []
@@ -348,7 +393,6 @@ enum CopyGovernanceScanner {
         return String(result)
     }
 
-    /// Extracts unescaped contents of double-quoted string literals on a single line.
     private static func extractStringLiterals(from line: String) -> [String] {
         let chars = Array(line)
         var literals: [String] = []

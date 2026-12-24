@@ -74,7 +74,6 @@ final class NotchPanelController {
             withAnimation(.spring(response: 0.42, dampingFraction: 0.74)) {
                 self.state.phase = .dock
             }
-            self.state.performHaptic(.alignment)
         }
     }
 
@@ -168,7 +167,6 @@ final class NotchPanelController {
             withAnimation(.spring(response: 0.44, dampingFraction: 0.78)) {
                 self.state.phase = .expanded(.image)
             }
-            self.state.performHaptic(.generic)
         }
     }
 
@@ -223,6 +221,7 @@ final class NotchPanelController {
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.level = .statusBar
+        panel.acceptsMouseMovedEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         panel.hidesOnDeactivate = false
         panel.contentView = hostingView
@@ -258,7 +257,6 @@ final class NotchPanelController {
                 withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
                     state.isPinned = true
                 }
-                state.performHaptic(.generic)
             }
         }
     }

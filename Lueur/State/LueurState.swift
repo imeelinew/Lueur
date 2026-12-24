@@ -18,13 +18,13 @@ final class LueurState {
     var keyboardFocusedMode: LueurMode? = nil
     var isPinned: Bool = false
 
-    // Mode inputs (pre-populated with tasteful prototype previews; typing replaces immediately)
-    var wordQuery: String = LueurCopy.Preview.defaultWordQuery
-    var foreignInput: String = LueurCopy.Preview.defaultForeignInput
-    var nativeInput: String = LueurCopy.Preview.defaultNativeInput
+    // Mode inputs (pre-populated with prototype previews; typing replaces immediately)
+    var wordQuery: String = Copy.text(.previewDefaultWordQuery)
+    var foreignInput: String = Copy.text(.previewDefaultForeignInput)
+    var nativeInput: String = Copy.text(.previewDefaultNativeInput)
     var selectedTone: ExpressionTone = .natural
-    var targetNativeLang: String = LueurCopy.Language.simplifiedChineseShort
-    var targetForeignLang: String = LueurCopy.Language.englishShort
+    var targetNativeLang: String = Copy.text(.languageZhHansShort)
+    var targetForeignLang: String = Copy.text(.languageEnShort)
 
     // Image capture prototype state
     var capturedImage: NSImage? = nil
@@ -33,7 +33,6 @@ final class LueurState {
 
     // Feedback & preferences
     var copiedLabel: String? = nil
-    var isHapticEnabled: Bool = true
     var autoPrefillSelection: Bool = true
     var hotKeyCombo: HotKeyCombo {
         didSet {
@@ -72,16 +71,10 @@ final class LueurState {
         return nil
     }
 
-    func performHaptic(_ pattern: NSHapticFeedbackManager.FeedbackPattern = .alignment) {
-        guard isHapticEnabled else { return }
-        NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now)
-    }
-
     func copy(_ text: String) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
-        performHaptic(.generic)
 
         copiedClearTask?.cancel()
         withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
@@ -106,7 +99,6 @@ final class LueurState {
         utterance.voice = AVSpeechSynthesisVoice(language: language)
         utterance.rate = 0.48
         speechSynthesizer.speak(utterance)
-        performHaptic(.alignment)
     }
 
     func moveDockFocus(delta: Int) {
@@ -118,11 +110,9 @@ final class LueurState {
         withAnimation(.spring(response: 0.34, dampingFraction: 0.76)) {
             keyboardFocusedMode = modes[nextIdx]
         }
-        performHaptic(.alignment)
     }
 
     func selectMode(_ mode: LueurMode) {
-        performHaptic(.generic)
         if mode == .image {
             onRequestCapture?()
         } else {
@@ -135,7 +125,6 @@ final class LueurState {
     }
 
     func returnToDock() {
-        performHaptic(.alignment)
         isPinned = false
         onTogglePin?(false)
         withAnimation(.spring(response: 0.40, dampingFraction: 0.80)) {
