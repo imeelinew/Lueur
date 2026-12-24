@@ -19,12 +19,12 @@ final class LueurState {
     var isPinned: Bool = false
 
     // Mode inputs (pre-populated with tasteful prototype previews; typing replaces immediately)
-    var wordQuery: String = "ephemeral"
-    var foreignInput: String = "Good design is as little design as possible — it leaves room for the content to breathe."
-    var nativeInput: String = "这个交互先别写死，我们先跑个高保真原型看看手感。"
+    var wordQuery: String = LueurCopy.Preview.defaultWordQuery
+    var foreignInput: String = LueurCopy.Preview.defaultForeignInput
+    var nativeInput: String = LueurCopy.Preview.defaultNativeInput
     var selectedTone: ExpressionTone = .natural
-    var targetNativeLang: String = "简中"
-    var targetForeignLang: String = "EN"
+    var targetNativeLang: String = LueurCopy.Language.simplifiedChineseShort
+    var targetForeignLang: String = LueurCopy.Language.englishShort
 
     // Image capture prototype state
     var capturedImage: NSImage? = nil

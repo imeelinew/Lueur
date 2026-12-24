@@ -31,3 +31,16 @@ targets:
         SWIFT_EMIT_LOC_STRINGS: YES
     scheme:
       gatherCoverageData: false
+      testTargets:
+        - LueurTests
+  LueurTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: LueurTests
+    dependencies:
+      - target: Lueur
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.eli.lueur.tests
+        GENERATE_INFOPLIST_FILE: YES

@@ -63,7 +63,7 @@ struct CaptureOverlayView: View {
                         .allowsHitTesting(false)
 
                     // Minimalist dimension pill
-                    Text("\(Int(rect.width)) × \(Int(rect.height))")
+                    Text(LueurCopy.Format.pixelDimensions(width: Int(rect.width), height: Int(rect.height)))
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundStyle(.primary)
                         .padding(.horizontal, 10)
@@ -81,7 +81,7 @@ struct CaptureOverlayView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "viewfinder")
                             .font(.system(size: 13, weight: .semibold))
-                        Text("⎋")
+                        Text(LueurCopy.Capture.escapeBadge)
                             .font(.system(size: 11, weight: .medium, design: .rounded))
                             .foregroundStyle(.secondary)
                     }

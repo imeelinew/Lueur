@@ -8,9 +8,9 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section("呼出快捷键") {
+            Section(LueurCopy.Settings.Section.shortcut) {
                 HStack {
-                    Text("全局呼出")
+                    Text(LueurCopy.Settings.globalShortcut)
                     Spacer()
 
                     Button {
@@ -18,7 +18,7 @@ struct SettingsView: View {
                     } label: {
                         HStack(spacing: 4) {
                             if isRecordingShortcut {
-                                Text("按下组合键…")
+                                Text(LueurCopy.Settings.recordingShortcut)
                                     .font(.system(size: 12, weight: .medium))
                                     .foregroundStyle(.primary)
                             } else {
@@ -27,7 +27,10 @@ struct SettingsView: View {
                                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 2)
-                                        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.primary.opacity(0.08)))
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                                .fill(.primary.opacity(0.08))
+                                        )
                                 }
                             }
                         }
@@ -55,23 +58,23 @@ struct SettingsView: View {
                 }
             }
 
-            Section("语言") {
-                Picker("母语", selection: $state.targetNativeLang) {
-                    Text("简体中文").tag("简中")
-                    Text("繁體中文").tag("繁中")
-                    Text("日本語").tag("日")
+            Section(LueurCopy.Settings.Section.language) {
+                Picker(LueurCopy.Settings.nativeLanguage, selection: $state.targetNativeLang) {
+                    Text(LueurCopy.Language.simplifiedChineseName).tag(LueurCopy.Language.simplifiedChineseShort)
+                    Text(LueurCopy.Language.traditionalChineseName).tag(LueurCopy.Language.traditionalChineseShort)
+                    Text(LueurCopy.Language.japaneseName).tag(LueurCopy.Language.japaneseShort)
                 }
 
-                Picker("默认外语", selection: $state.targetForeignLang) {
-                    Text("English").tag("EN")
-                    Text("日本語").tag("JA")
-                    Text("Français").tag("FR")
+                Picker(LueurCopy.Settings.defaultForeignLanguage, selection: $state.targetForeignLang) {
+                    Text(LueurCopy.Language.englishName).tag(LueurCopy.Language.englishShort)
+                    Text(LueurCopy.Language.japaneseName).tag(LueurCopy.Language.japaneseForeignShort)
+                    Text(LueurCopy.Language.frenchName).tag(LueurCopy.Language.frenchShort)
                 }
             }
 
-            Section("体验") {
-                Toggle("触控板微触觉反馈", isOn: $state.isHapticEnabled)
-                Toggle("自动带入选中文本", isOn: $state.autoPrefillSelection)
+            Section(LueurCopy.Settings.Section.experience) {
+                Toggle(LueurCopy.Settings.hapticFeedback, isOn: $state.isHapticEnabled)
+                Toggle(LueurCopy.Settings.autoPrefillSelection, isOn: $state.autoPrefillSelection)
             }
         }
         .formStyle(.grouped)

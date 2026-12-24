@@ -14,7 +14,11 @@ struct WordModeView: View {
         VStack(alignment: .leading, spacing: 18) {
             // Minimalist frameless input row
             HStack(spacing: 10) {
-                TextField("", text: $state.wordQuery, prompt: Text("Aa").foregroundStyle(.tertiary))
+                TextField(
+                    LueurCopy.empty,
+                    text: $state.wordQuery,
+                    prompt: Text(LueurCopy.Mode.Prompt.word).foregroundStyle(.tertiary)
+                )
                     .textFieldStyle(.plain)
                     .font(.system(size: 22, weight: .semibold, design: .rounded))
                     .focused($isFocused)
@@ -55,7 +59,9 @@ struct WordModeView: View {
                 Spacer()
 
                 Button {
-                    let combined = result.senses.map { "\($0.partOfSpeech) \($0.meaning)" }.joined(separator: "；")
+                    let combined = result.senses
+                        .map { LueurCopy.Format.senseLine(partOfSpeech: $0.partOfSpeech, meaning: $0.meaning) }
+                        .joined(separator: LueurCopy.Format.senseSeparator)
                     state.copy(combined)
                 } label: {
                     Image(systemName: "doc.on.doc")
@@ -111,17 +117,12 @@ struct WordModeView: View {
     }
 
     private func highlightedSentence(_ sentence: String, token: String) -> Text {
-        guard !token.isEmpty,
-              let range = sentence.range(of: token, options: .caseInsensitive) else {
-            return Text(sentence)
+        var attributed = AttributedString(sentence)
+        if !token.isEmpty, let range = attributed.range(of: token, options: .caseInsensitive) {
+            attributed[range].foregroundColor = LueurMode.word.accentTint
+            attributed[range].inlinePresentationIntent = .stronglyEmphasized
         }
-        let prefix = String(sentence[..<range.lowerBound])
-        let match = String(sentence[range])
-        let suffix = String(sentence[range.upperBound...])
-        let highlighted = Text(match)
-            .fontWeight(.semibold)
-            .foregroundStyle(LueurMode.word.accentTint)
-        return Text("\(prefix)\(highlighted)\(suffix)")
+        return Text(attributed)
     }
 }
 
@@ -140,7 +141,7 @@ struct ForeignToNativeModeView: View {
             // Compact muted source input
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("\(result.sourceLang) → \(result.targetLang)")
+                    Text(LueurCopy.Format.languagePair(source: result.sourceLang, target: result.targetLang))
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 8)
@@ -162,7 +163,12 @@ struct ForeignToNativeModeView: View {
                     }
                 }
 
-                TextField("", text: $state.foreignInput, prompt: Text("A → 文").foregroundStyle(.tertiary), axis: .vertical)
+                TextField(
+                    LueurCopy.empty,
+                    text: $state.foreignInput,
+                    prompt: Text(LueurCopy.Mode.Prompt.foreignToNative).foregroundStyle(.tertiary),
+                    axis: .vertical
+                )
                     .textFieldStyle(.plain)
                     .font(.system(size: 13.5))
                     .foregroundStyle(.secondary)
@@ -238,7 +244,12 @@ struct NativeToForeignModeView: View {
         VStack(alignment: .leading, spacing: 16) {
             // Source native thought
             HStack(alignment: .top, spacing: 8) {
-                TextField("", text: $state.nativeInput, prompt: Text("文 → A").foregroundStyle(.tertiary), axis: .vertical)
+                TextField(
+                    LueurCopy.empty,
+                    text: $state.nativeInput,
+                    prompt: Text(LueurCopy.Mode.Prompt.nativeToForeign).foregroundStyle(.tertiary),
+                    axis: .vertical
+                )
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
@@ -419,7 +430,12 @@ struct ImageModeView: View {
                         .padding(.vertical, 3)
                         .background(Capsule().fill(.primary.opacity(0.07)))
 
-                    Text("\(Int(state.capturePixelSize.width)) × \(Int(state.capturePixelSize.height))")
+                    Text(
+                        LueurCopy.Format.pixelDimensions(
+                            width: Int(state.capturePixelSize.width),
+                            height: Int(state.capturePixelSize.height)
+                        )
+                    )
                         .font(.system(size: 11.5, design: .monospaced))
                         .foregroundStyle(.tertiary)
                 }
@@ -472,7 +488,7 @@ struct ImageModeView: View {
                         HStack(spacing: 5) {
                             Text(pair.original)
                                 .foregroundStyle(.secondary)
-                            Text("·")
+                            Text(LueurCopy.Format.middleDot)
                                 .foregroundStyle(.tertiary)
                             Text(pair.translated)
                                 .foregroundStyle(.primary.opacity(0.88))
@@ -503,7 +519,7 @@ private struct SimulatedCapturePreview: View {
                 endPoint: .bottomTrailing
             )
             VStack(alignment: .leading, spacing: 4) {
-                Text("Dynamic Refraction")
+                Text(LueurCopy.Capture.simulatedPreviewTitle)
                     .font(.system(size: 8.5, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.9))
                 RoundedRectangle(cornerRadius: 2)

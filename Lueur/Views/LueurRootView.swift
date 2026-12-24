@@ -158,7 +158,7 @@ struct LueurRootView: View {
                     HStack(spacing: 5) {
                         Image(systemName: "checkmark")
                             .font(.system(size: 10, weight: .bold))
-                        Text("已复制")
+                        Text(LueurCopy.Feedback.copied)
                             .font(.system(size: 11, weight: .medium))
                     }
                     .foregroundStyle(.primary)

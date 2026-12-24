@@ -7,7 +7,7 @@ struct LueurApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            Button("呼出 Lueur") {
+            Button(LueurCopy.MenuBar.summon) {
                 appDelegate.controller.toggle()
             }
             .keyboardShortcut(" ", modifiers: [.option])
@@ -23,11 +23,11 @@ struct LueurApp: App {
             Divider()
 
             SettingsLink {
-                Text("设置…")
+                Text(LueurCopy.MenuBar.settings)
             }
             .keyboardShortcut(",", modifiers: [.command])
 
-            Button("退出 Lueur") {
+            Button(LueurCopy.MenuBar.quit) {
                 NSApplication.shared.terminate(nil)
             }
             .keyboardShortcut("q", modifiers: [.command])

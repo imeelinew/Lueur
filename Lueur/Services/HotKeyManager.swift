@@ -12,10 +12,10 @@ struct HotKeyCombo: Codable, Equatable, Sendable {
 
     var displayTokens: [String] {
         var tokens: [String] = []
-        if modifiers & UInt32(controlKey) != 0 { tokens.append("⌃") }
-        if modifiers & UInt32(optionKey) != 0 { tokens.append("⌥") }
-        if modifiers & UInt32(shiftKey) != 0 { tokens.append("⇧") }
-        if modifiers & UInt32(cmdKey) != 0 { tokens.append("⌘") }
+        if modifiers & UInt32(controlKey) != 0 { tokens.append(LueurCopy.KeyName.control) }
+        if modifiers & UInt32(optionKey) != 0 { tokens.append(LueurCopy.KeyName.option) }
+        if modifiers & UInt32(shiftKey) != 0 { tokens.append(LueurCopy.KeyName.shift) }
+        if modifiers & UInt32(cmdKey) != 0 { tokens.append(LueurCopy.KeyName.command) }
         tokens.append(Self.keyName(for: keyCode))
         return tokens
     }
@@ -38,11 +38,11 @@ struct HotKeyCombo: Codable, Equatable, Sendable {
 
     private static func keyName(for code: UInt32) -> String {
         switch Int(code) {
-        case kVK_Space: return "Space"
-        case kVK_Return: return "↩"
-        case kVK_Tab: return "⇥"
-        case kVK_Escape: return "⎋"
-        case kVK_Delete: return "⌫"
+        case kVK_Space: return LueurCopy.KeyName.space
+        case kVK_Return: return LueurCopy.KeyName.returnKey
+        case kVK_Tab: return LueurCopy.KeyName.tab
+        case kVK_Escape: return LueurCopy.KeyName.escape
+        case kVK_Delete: return LueurCopy.KeyName.delete
         case kVK_ANSI_A: return "A"
         case kVK_ANSI_B: return "B"
         case kVK_ANSI_C: return "C"
@@ -79,7 +79,7 @@ struct HotKeyCombo: Codable, Equatable, Sendable {
         case kVK_ANSI_7: return "7"
         case kVK_ANSI_8: return "8"
         case kVK_ANSI_9: return "9"
-        default: return "Key\(code)"
+        default: return LueurCopy.KeyName.fallback(code: code)
         }
     }
 }

@@ -10,19 +10,19 @@ enum LueurMode: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var label: String {
         switch self {
-        case .word: "查词"
-        case .foreignToNative: "读外文"
-        case .nativeToForeign: "写外文"
-        case .image: "译图"
+        case .word: LueurCopy.Mode.word
+        case .foreignToNative: LueurCopy.Mode.foreignToNative
+        case .nativeToForeign: LueurCopy.Mode.nativeToForeign
+        case .image: LueurCopy.Mode.image
         }
     }
 
     var keyHint: String {
         switch self {
-        case .word: "1"
-        case .foreignToNative: "2"
-        case .nativeToForeign: "3"
-        case .image: "4"
+        case .word: LueurCopy.Mode.KeyHint.word
+        case .foreignToNative: LueurCopy.Mode.KeyHint.foreignToNative
+        case .nativeToForeign: LueurCopy.Mode.KeyHint.nativeToForeign
+        case .image: LueurCopy.Mode.KeyHint.image
         }
     }
 
@@ -46,10 +46,10 @@ enum ExpressionTone: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var label: String {
         switch self {
-        case .natural: "Natural"
-        case .casual: "Casual"
-        case .formal: "Formal"
-        case .concise: "Concise"
+        case .natural: LueurCopy.Tone.natural
+        case .casual: LueurCopy.Tone.casual
+        case .formal: LueurCopy.Tone.formal
+        case .concise: LueurCopy.Tone.concise
         }
     }
 }
@@ -65,29 +65,29 @@ struct ModeGlyph: View {
         Group {
             switch mode {
             case .word:
-                Text("Aa")
+                Text(LueurCopy.Mode.Glyph.word)
                     .font(.system(size: size * 0.92, weight: .semibold, design: .rounded))
                     .tracking(-0.6)
             case .foreignToNative:
                 HStack(spacing: 1.5) {
-                    Text("A")
+                    Text(LueurCopy.Mode.Glyph.latin)
                         .font(.system(size: size * 0.66, weight: .semibold, design: .rounded))
                         .opacity(0.68)
                     Image(systemName: "arrow.right")
                         .font(.system(size: size * 0.42, weight: .bold))
                         .opacity(0.55)
-                    Text("文")
+                    Text(LueurCopy.Mode.Glyph.native)
                         .font(.system(size: size * 0.70, weight: .semibold))
                 }
             case .nativeToForeign:
                 HStack(spacing: 1.5) {
-                    Text("文")
+                    Text(LueurCopy.Mode.Glyph.native)
                         .font(.system(size: size * 0.66, weight: .semibold))
                         .opacity(0.68)
                     Image(systemName: "arrow.right")
                         .font(.system(size: size * 0.42, weight: .bold))
                         .opacity(0.55)
-                    Text("A")
+                    Text(LueurCopy.Mode.Glyph.latin)
                         .font(.system(size: size * 0.70, weight: .semibold, design: .rounded))
                 }
             case .image:
@@ -119,52 +119,53 @@ struct WordResult: Sendable {
     static func preview(for query: String) -> WordResult {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let key = trimmed.lowercased()
+        let copy = LueurCopy.Preview.Word.self
 
-        if key.isEmpty || key == "ephemeral" {
+        if key.isEmpty || key == copy.ephemeralHeadword {
             return WordResult(
-                headword: "ephemeral",
-                phonetic: "/ɪˈfem.ər.əl/",
+                headword: copy.ephemeralHeadword,
+                phonetic: copy.ephemeralPhonetic,
                 senses: [
-                    WordSense(partOfSpeech: "adj.", meaning: "短暂的；转瞬即逝的；朝生暮死的"),
-                    WordSense(partOfSpeech: "n.", meaning: "短暂存在的事物；蜉蝣类")
+                    WordSense(partOfSpeech: copy.ephemeralPosAdj, meaning: copy.ephemeralMeaningAdj),
+                    WordSense(partOfSpeech: copy.ephemeralPosNoun, meaning: copy.ephemeralMeaningNoun)
                 ],
-                exampleEn: "Liquid light feels ephemeral, shifting with every subtle motion.",
-                exampleZh: "流动的光影转瞬即逝，随每一次细微移动而变化。",
-                highlightToken: "ephemeral"
+                exampleEn: copy.ephemeralExampleEn,
+                exampleZh: copy.ephemeralExampleZh,
+                highlightToken: copy.ephemeralHeadword
             )
-        } else if key == "lueur" {
+        } else if key == copy.lueurHeadword {
             return WordResult(
-                headword: "lueur",
-                phonetic: "/lɥœʁ/  · FR",
+                headword: copy.lueurHeadword,
+                phonetic: copy.lueurPhonetic,
                 senses: [
-                    WordSense(partOfSpeech: "n.f.", meaning: "微光；隐约的光芒；一线光亮"),
-                    WordSense(partOfSpeech: "fig.", meaning: "一丝希望；灵光一闪")
+                    WordSense(partOfSpeech: copy.lueurPosNounF, meaning: copy.lueurMeaningNounF),
+                    WordSense(partOfSpeech: copy.lueurPosFig, meaning: copy.lueurMeaningFig)
                 ],
-                exampleEn: "Une douce lueur glisse sous l'encoche de l'écran.",
-                exampleZh: "一抹柔和的微光自屏幕刘海下方缓缓滑出。",
-                highlightToken: "lueur"
+                exampleEn: copy.lueurExampleFr,
+                exampleZh: copy.lueurExampleZh,
+                highlightToken: copy.lueurHeadword
             )
-        } else if key == "serendipity" {
+        } else if key == copy.serendipityHeadword {
             return WordResult(
-                headword: "serendipity",
-                phonetic: "/ˌser.ənˈdɪp.ə.ti/",
+                headword: copy.serendipityHeadword,
+                phonetic: copy.serendipityPhonetic,
                 senses: [
-                    WordSense(partOfSpeech: "n.", meaning: "意外发现珍奇事物的运气；机缘巧合")
+                    WordSense(partOfSpeech: copy.ephemeralPosNoun, meaning: copy.serendipityMeaning)
                 ],
-                exampleEn: "Finding the right interaction felt like pure serendipity.",
-                exampleZh: "找到恰如其分的交互方式，宛如一场纯粹的机缘巧合。",
-                highlightToken: "serendipity"
+                exampleEn: copy.serendipityExampleEn,
+                exampleZh: copy.serendipityExampleZh,
+                highlightToken: copy.serendipityHeadword
             )
         } else {
             return WordResult(
                 headword: trimmed,
-                phonetic: "/ˈprəʊ.tə.taɪp/",
+                phonetic: copy.prototypePhonetic,
                 senses: [
-                    WordSense(partOfSpeech: "AI", meaning: "“\(trimmed)” 的实时释义将在此处流式呈现"),
-                    WordSense(partOfSpeech: "ctx.", meaning: "支持单词、惯用短语与专业术语语境拆解")
+                    WordSense(partOfSpeech: copy.prototypePosAI, meaning: copy.dynamicMeaning(for: trimmed)),
+                    WordSense(partOfSpeech: copy.prototypePosContext, meaning: copy.prototypeContextMeaning)
                 ],
-                exampleEn: "Context-aware phrasing for “\(trimmed)” appears cleanly here.",
-                exampleZh: "接入 AI 引擎后，将自动匹配最贴合语境的例句与释义。",
+                exampleEn: copy.dynamicExampleEn(for: trimmed),
+                exampleZh: copy.prototypeExampleZh,
                 highlightToken: trimmed
             )
         }
@@ -179,23 +180,25 @@ struct ForeignSentenceResult: Sendable {
 
     static func preview(for text: String, targetLang: String) -> ForeignSentenceResult {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty || trimmed.contains("Good design is as little design as possible") {
+        let copy = LueurCopy.Preview.ForeignSentence.self
+
+        if trimmed.isEmpty || trimmed.contains(copy.defaultTriggerPhrase) {
             return ForeignSentenceResult(
-                sourceLang: "EN",
+                sourceLang: LueurCopy.Language.englishShort,
                 targetLang: targetLang,
-                translation: "好的设计是尽可能少的设计——它为内容留出呼吸的空间。",
+                translation: copy.defaultTranslation,
                 notes: [
-                    ("as little … as possible", "极简克制的经典句式，强调“恰到好处而非堆砌”"),
-                    ("room to breathe", "字面为呼吸空间，设计语境指视觉留白与松弛感")
+                    (copy.note1Term, copy.note1Explanation),
+                    (copy.note2Term, copy.note2Explanation)
                 ]
             )
         }
         return ForeignSentenceResult(
-            sourceLang: "EN",
+            sourceLang: LueurCopy.Language.englishShort,
             targetLang: targetLang,
-            translation: "「\(trimmed)」的自然母语译文将在此作为视觉主角流式呈现。",
+            translation: copy.dynamicTranslation(for: trimmed),
             notes: [
-                ("语境微注", "遇到俚语或长难表达时，仅轻量点出 1–2 个关键处")
+                (copy.dynamicNoteTerm, copy.dynamicNoteExplanation)
             ]
         )
     }
@@ -207,41 +210,30 @@ struct NativeExpressionResult: Sendable {
 
     static func preview(for text: String, tone: ExpressionTone) -> NativeExpressionResult {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let isDefault = trimmed.isEmpty || trimmed.contains("高保真原型")
+        let copy = LueurCopy.Preview.NativeExpression.self
+        let isDefault = trimmed.isEmpty || trimmed.contains(copy.defaultTriggerKeyword)
 
         if isDefault {
             switch tone {
             case .natural:
                 return NativeExpressionResult(
-                    primary: "Let’s not lock down the interaction yet — let’s build a high-fidelity prototype first and see how it feels.",
-                    alternatives: [
-                        "Before committing to this flow, let’s spin up a quick prototype to test the feel.",
-                        "Let’s keep the interaction flexible and feel it out with a live prototype first."
-                    ]
+                    primary: copy.naturalPrimary,
+                    alternatives: [copy.naturalAlt1, copy.naturalAlt2]
                 )
             case .casual:
                 return NativeExpressionResult(
-                    primary: "Don’t hardcode the interaction just yet — let’s throw together a quick prototype and feel it out.",
-                    alternatives: [
-                        "Let’s mock this up real quick first and see if the vibe is right.",
-                        "Hold off on locking this in; let’s play with a prototype first."
-                    ]
+                    primary: copy.casualPrimary,
+                    alternatives: [copy.casualAlt1, copy.casualAlt2]
                 )
             case .formal:
                 return NativeExpressionResult(
-                    primary: "Let us defer finalizing the interaction model until we evaluate a high-fidelity prototype.",
-                    alternatives: [
-                        "We should validate the tactile experience with a prototype before committing to implementation.",
-                        "I recommend prototyping the interaction first to verify the design direction."
-                    ]
+                    primary: copy.formalPrimary,
+                    alternatives: [copy.formalAlt1, copy.formalAlt2]
                 )
             case .concise:
                 return NativeExpressionResult(
-                    primary: "Prototype the interaction first — let’s feel it before locking it in.",
-                    alternatives: [
-                        "Let’s prototype and feel it out first.",
-                        "Test the feel with a quick prototype first."
-                    ]
+                    primary: copy.concisePrimary,
+                    alternatives: [copy.conciseAlt1, copy.conciseAlt2]
                 )
             }
         }
@@ -249,32 +241,23 @@ struct NativeExpressionResult: Sendable {
         switch tone {
         case .natural:
             return NativeExpressionResult(
-                primary: "Natural idiomatic rendering of “\(trimmed)” ready to copy.",
-                alternatives: [
-                    "Alternative conversational phrasing for the same intent.",
-                    "A slightly softer phrasing suitable for Slack or teammates."
-                ]
+                primary: copy.dynamicNaturalPrimary(for: trimmed),
+                alternatives: [copy.dynamicNaturalAlt1, copy.dynamicNaturalAlt2]
             )
         case .casual:
             return NativeExpressionResult(
-                primary: "Super relaxed, everyday way to say “\(trimmed)”.",
-                alternatives: [
-                    "Short spoken variant you’d actually use in chat."
-                ]
+                primary: copy.dynamicCasualPrimary(for: trimmed),
+                alternatives: [copy.dynamicCasualAlt1]
             )
         case .formal:
             return NativeExpressionResult(
-                primary: "Polished, professional expression of “\(trimmed)” for email or docs.",
-                alternatives: [
-                    "Executive-ready phrasing with clear, measured tone."
-                ]
+                primary: copy.dynamicFormalPrimary(for: trimmed),
+                alternatives: [copy.dynamicFormalAlt1]
             )
         case .concise:
             return NativeExpressionResult(
-                primary: "Tight, punchy version of “\(trimmed)”.",
-                alternatives: [
-                    "Minimal headline-style phrasing."
-                ]
+                primary: copy.dynamicConcisePrimary(for: trimmed),
+                alternatives: [copy.dynamicConciseAlt1]
             )
         }
     }
@@ -286,11 +269,11 @@ struct ImageTranslationResult: Sendable {
     let blocks: [(original: String, translated: String)]
 
     static let sample = ImageTranslationResult(
-        detectedSource: "UI · EN → 简中",
-        translation: "Liquid Glass 材质在界面表层折射背景光线，随指针移动实时响应，将视觉焦点毫无干扰地还给内容本身。",
+        detectedSource: LueurCopy.Preview.ImageTranslation.detectedSource,
+        translation: LueurCopy.Preview.ImageTranslation.translation,
         blocks: [
-            ("Dynamic Refraction", "实时光学折射"),
-            ("Quiet Guidance", "无言的视觉引导")
+            (LueurCopy.Preview.ImageTranslation.block1Original, LueurCopy.Preview.ImageTranslation.block1Translated),
+            (LueurCopy.Preview.ImageTranslation.block2Original, LueurCopy.Preview.ImageTranslation.block2Translated)
         ]
     )
 }
