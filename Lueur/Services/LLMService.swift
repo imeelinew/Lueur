@@ -1,0 +1,484 @@
+import AppKit
+import Foundation
+
+struct LLMConfiguration: Equatable, Sendable {
+    let baseURL: String
+    let apiKey: String
+    let model: String
+    let temperature: Double
+
+    var isConfigured: Bool {
+        let trimmedURL = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedModel = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedURL.isEmpty, !trimmedModel.isEmpty else { return false }
+        if isLocalEndpoint(trimmedURL) {
+            return true
+        }
+        return !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func isLocalEndpoint(_ raw: String) -> Bool {
+        guard let host = URL(string: raw)?.host?.lowercased() else { return false }
+        return host == "localhost" || host == "127.0.0.1" || host == "::1"
+    }
+}
+
+enum LLMServiceError: LocalizedError, Sendable {
+    case notConfigured
+    case invalidBaseURL
+    case httpStatus(Int, String?)
+    case emptyResponse
+    case invalidJSON
+
+    var errorDescription: String? {
+        switch self {
+        case .notConfigured:
+            return Copy.text(.modeErrorModelNotConfigured)
+        case .invalidBaseURL:
+            return Copy.text(.errorInvalidBaseURL)
+        case .httpStatus(let code, let detail):
+            if let detail, !detail.isEmpty {
+                return "\(Copy.format(.errorHTTPStatusFormat, code)) · \(detail)"
+            }
+            return Copy.format(.errorHTTPStatusFormat, code)
+        case .emptyResponse:
+            return Copy.text(.errorEmptyResponse)
+        case .invalidJSON:
+            return Copy.text(.errorInvalidJSON)
+        }
+    }
+}
+
+final class LLMService: Sendable {
+    static let shared = LLMService()
+
+    private static let promptsResourceName = "Prompts"
+    private static let promptsResourceExt = "json"
+    private static let chatCompletionsPath = "chat/completions"
+    private static let bearerPrefix = "Bearer"
+    private static let postMethod = "POST"
+    private static let authHeader = "Authorization"
+    private static let contentTypeHeader = "Content-Type"
+    private static let jsonContentType = "application/json"
+
+    private let session: URLSession
+    private let prompts: [String: String]
+
+    private init() {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 45
+        config.timeoutIntervalForResource = 60
+        self.session = URLSession(configuration: config)
+        self.prompts = Self.loadPrompts()
+    }
+
+    // MARK: - Public API
+
+    func testConnection(config: LLMConfiguration) async throws -> Int {
+        guard config.isConfigured else { throw LLMServiceError.notConfigured }
+        let started = ContinuousClock.now
+        let systemPrompt = prompts["connection_test"] ?? Copy.empty
+        _ = try await sendTextCompletion(
+            config: config,
+            systemPrompt: systemPrompt,
+            userContent: "ping",
+            maxTokens: 8
+        )
+        let elapsed = ContinuousClock.now - started
+        let ms = Int(elapsed.components.seconds * 1000)
+            + Int(elapsed.components.attoseconds / 1_000_000_000_000_000)
+        return max(1, ms)
+    }
+
+    func lookupWord(
+        query: String,
+        sourceLang: LueurLanguage,
+        targetLang: LueurLanguage,
+        config: LLMConfiguration
+    ) async throws -> WordResult {
+        guard config.isConfigured else { throw LLMServiceError.notConfigured }
+        let systemPrompt = prompts["word_lookup"] ?? Copy.empty
+        let payload = [
+            "source_lang": sourceLang.llmCode,
+            "target_lang": targetLang.llmCode,
+            "query": query,
+        ]
+        let userContent = encodeJSONPayload(payload)
+        let raw = try await sendTextCompletion(
+            config: config,
+            systemPrompt: systemPrompt,
+            userContent: userContent,
+            maxTokens: 512
+        )
+        let dto = try decodeJSON(WordResponseDTO.self, from: raw)
+        let senses = dto.senses.map { WordSense(partOfSpeech: $0.pos, meaning: $0.meaning) }
+        return WordResult(
+            headword: dto.headword.isEmpty ? query : dto.headword,
+            phonetic: dto.phonetic ?? Copy.empty,
+            senses: senses,
+            exampleSource: dto.exampleSource ?? Copy.empty,
+            exampleTarget: dto.exampleTarget ?? Copy.empty,
+            highlightToken: dto.highlightToken ?? dto.headword
+        )
+    }
+
+    func translateText(
+        text: String,
+        sourceLang: LueurLanguage,
+        targetLang: LueurLanguage,
+        isToForeign: Bool,
+        tone: ExpressionTone,
+        config: LLMConfiguration
+    ) async throws -> TranslateResult {
+        guard config.isConfigured else { throw LLMServiceError.notConfigured }
+        let promptKey = isToForeign ? "translate_to_foreign" : "translate_to_native"
+        let systemPrompt = prompts[promptKey] ?? Copy.empty
+        var payload: [String: String] = [
+            "source_lang": sourceLang.llmCode,
+            "target_lang": targetLang.llmCode,
+            "text": text,
+        ]
+        if isToForeign {
+            payload["tone"] = tone.rawValue
+        }
+        let raw = try await sendTextCompletion(
+            config: config,
+            systemPrompt: systemPrompt,
+            userContent: encodeJSONPayload(payload),
+            maxTokens: 1024
+        )
+        let dto = try decodeJSON(TranslateResponseDTO.self, from: raw)
+        let notes = (dto.notes ?? []).map { TranslationNote(term: $0.term, explanation: $0.explanation) }
+        return TranslateResult(
+            translation: dto.translation,
+            notes: notes,
+            alternatives: dto.alternatives ?? []
+        )
+    }
+
+    func translateImage(
+        image: NSImage,
+        targetLang: LueurLanguage,
+        config: LLMConfiguration
+    ) async throws -> ImageTranslationResult {
+        guard config.isConfigured else { throw LLMServiceError.notConfigured }
+        guard let dataURL = encodeImageAsJPEGDataURL(image) else {
+            throw LLMServiceError.emptyResponse
+        }
+        let systemPrompt = prompts["translate_image"] ?? Copy.empty
+        let instruction = encodeJSONPayload(["target_lang": targetLang.llmCode])
+
+        let requestBody = VisionChatRequest(
+            model: config.model.trimmingCharacters(in: .whitespacesAndNewlines),
+            temperature: config.temperature,
+            maxTokens: 1024,
+            messages: [
+                .text(role: "system", content: systemPrompt),
+                .multimodal(role: "user", text: instruction, imageURL: dataURL),
+            ]
+        )
+        let raw = try await executeRequest(config: config, body: requestBody)
+        let dto = try decodeJSON(ImageResponseDTO.self, from: raw)
+        let blocks = (dto.blocks ?? []).map {
+            ImageTranslationBlock(original: $0.original, translated: $0.translated)
+        }
+        return ImageTranslationResult(
+            detectedSource: dto.detectedSource ?? targetLang.shortLabel,
+            translation: dto.translation,
+            blocks: blocks
+        )
+    }
+
+    // MARK: - HTTP Transport
+
+    private func sendTextCompletion(
+        config: LLMConfiguration,
+        systemPrompt: String,
+        userContent: String,
+        maxTokens: Int
+    ) async throws -> String {
+        let body = TextChatRequest(
+            model: config.model.trimmingCharacters(in: .whitespacesAndNewlines),
+            temperature: config.temperature,
+            maxTokens: maxTokens,
+            messages: [
+                TextMessage(role: "system", content: systemPrompt),
+                TextMessage(role: "user", content: userContent),
+            ]
+        )
+        return try await executeRequest(config: config, body: body)
+    }
+
+    private func executeRequest<Body: Encodable>(config: LLMConfiguration, body: Body) async throws -> String {
+        let endpoint = try resolveEndpointURL(baseURL: config.baseURL)
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = Self.postMethod
+        request.setValue(Self.jsonContentType, forHTTPHeaderField: Self.contentTypeHeader)
+
+        let trimmedKey = config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedKey.isEmpty {
+            request.setValue("\(Self.bearerPrefix) \(trimmedKey)", forHTTPHeaderField: Self.authHeader)
+        }
+        request.httpBody = try JSONEncoder().encode(body)
+
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw LLMServiceError.emptyResponse
+        }
+        guard (200...299).contains(http.statusCode) else {
+            let detail = extractAPIErrorMessage(from: data)
+            throw LLMServiceError.httpStatus(http.statusCode, detail)
+        }
+
+        let decoded = try JSONDecoder().decode(ChatCompletionResponse.self, from: data)
+        guard let content = decoded.choices.first?.message.content?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+            !content.isEmpty
+        else {
+            throw LLMServiceError.emptyResponse
+        }
+        return content
+    }
+
+    private func resolveEndpointURL(baseURL: String) throws -> URL {
+        let trimmed = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, var url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(),
+              (scheme == "http" || scheme == "https"),
+              url.host != nil
+        else {
+            throw LLMServiceError.invalidBaseURL
+        }
+        if !url.path.hasSuffix(Self.chatCompletionsPath) {
+            url.appendPathComponent(Self.chatCompletionsPath)
+        }
+        return url
+    }
+
+    private func extractAPIErrorMessage(from data: Data) -> String? {
+        guard let envelope = try? JSONDecoder().decode(APIErrorEnvelope.self, from: data) else {
+            return nil
+        }
+        return envelope.error?.message
+    }
+
+    // MARK: - JSON & Resource Helpers
+
+    private static func loadPrompts() -> [String: String] {
+        guard let url = Bundle.main.url(
+            forResource: promptsResourceName,
+            withExtension: promptsResourceExt
+        ),
+            let data = try? Data(contentsOf: url),
+            let decoded = try? JSONDecoder().decode([String: String].self, from: data)
+        else {
+            return [:]
+        }
+        return decoded
+    }
+
+    private func encodeJSONPayload(_ dict: [String: String]) -> String {
+        guard let data = try? JSONEncoder().encode(dict),
+              let str = String(data: data, encoding: .utf8)
+        else {
+            return Copy.empty
+        }
+        return str
+    }
+
+    private func decodeJSON<T: Decodable>(_ type: T.Type, from raw: String) throws -> T {
+        let cleaned = stripMarkdownCodeFences(raw)
+        if let data = cleaned.data(using: .utf8),
+           let parsed = try? JSONDecoder().decode(type, from: data)
+        {
+            return parsed
+        }
+        // Fallback: slice the outermost JSON object if model emitted stray leading/trailing prose
+        if let firstBrace = cleaned.firstIndex(of: "{"),
+           let lastBrace = cleaned.lastIndex(of: "}"),
+           firstBrace <= lastBrace
+        {
+            let slice = String(cleaned[firstBrace...lastBrace])
+            if let data = slice.data(using: .utf8),
+               let parsed = try? JSONDecoder().decode(type, from: data)
+            {
+                return parsed
+            }
+        }
+        throw LLMServiceError.invalidJSON
+    }
+
+    private func stripMarkdownCodeFences(_ text: String) -> String {
+        var result = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if result.hasPrefix("```") {
+            if let newline = result.firstIndex(of: "\n") {
+                result = String(result[result.index(after: newline)...])
+            }
+            if result.hasSuffix("```") {
+                result = String(result.dropLast(3))
+            }
+        }
+        return result.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func encodeImageAsJPEGDataURL(_ image: NSImage) -> String? {
+        guard let tiff = image.tiffRepresentation,
+              let bitmap = NSBitmapImageRep(data: tiff),
+              let jpeg = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.78])
+        else {
+            return nil
+        }
+        let prefix = "data:image/jpeg;base64,"
+        return prefix + jpeg.base64EncodedString()
+    }
+}
+
+// MARK: - OpenAI Wire DTOs
+
+private struct TextChatRequest: Encodable {
+    let model: String
+    let temperature: Double
+    let maxTokens: Int
+    let messages: [TextMessage]
+
+    enum CodingKeys: String, CodingKey {
+        case model, temperature, messages
+        case maxTokens = "max_tokens"
+    }
+}
+
+private struct TextMessage: Encodable {
+    let role: String
+    let content: String
+}
+
+private struct VisionChatRequest: Encodable {
+    let model: String
+    let temperature: Double
+    let maxTokens: Int
+    let messages: [VisionMessage]
+
+    enum CodingKeys: String, CodingKey {
+        case model, temperature, messages
+        case maxTokens = "max_tokens"
+    }
+}
+
+private enum VisionMessage: Encodable {
+    case text(role: String, content: String)
+    case multimodal(role: String, text: String, imageURL: String)
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .text(let role, let content):
+            try container.encode(role, forKey: .role)
+            try container.encode(content, forKey: .content)
+        case .multimodal(let role, let text, let imageURL):
+            try container.encode(role, forKey: .role)
+            let parts: [VisionPart] = [
+                .text(text),
+                .imageURL(imageURL),
+            ]
+            try container.encode(parts, forKey: .content)
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case role, content
+    }
+}
+
+private enum VisionPart: Encodable {
+    case text(String)
+    case imageURL(String)
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .text(let value):
+            try container.encode("text", forKey: .type)
+            try container.encode(value, forKey: .text)
+        case .imageURL(let url):
+            try container.encode("image_url", forKey: .type)
+            try container.encode(ImageURLPayload(url: url), forKey: .imageURL)
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case type, text
+        case imageURL = "image_url"
+    }
+}
+
+private struct ImageURLPayload: Encodable {
+    let url: String
+}
+
+private struct ChatCompletionResponse: Decodable {
+    let choices: [Choice]
+
+    struct Choice: Decodable {
+        let message: Message
+    }
+
+    struct Message: Decodable {
+        let content: String?
+    }
+}
+
+private struct APIErrorEnvelope: Decodable {
+    let error: Detail?
+
+    struct Detail: Decodable {
+        let message: String?
+    }
+}
+
+private struct WordResponseDTO: Decodable {
+    let headword: String
+    let phonetic: String?
+    let senses: [SenseDTO]
+    let exampleSource: String?
+    let exampleTarget: String?
+    let highlightToken: String?
+
+    struct SenseDTO: Decodable {
+        let pos: String
+        let meaning: String
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case headword, phonetic, senses
+        case exampleSource = "example_source"
+        case exampleTarget = "example_target"
+        case highlightToken = "highlight_token"
+    }
+}
+
+private struct TranslateResponseDTO: Decodable {
+    let translation: String
+    let notes: [NoteDTO]?
+    let alternatives: [String]?
+
+    struct NoteDTO: Decodable {
+        let term: String
+        let explanation: String
+    }
+}
+
+private struct ImageResponseDTO: Decodable {
+    let detectedSource: String?
+    let translation: String
+    let blocks: [BlockDTO]?
+
+    struct BlockDTO: Decodable {
+        let original: String
+        let translated: String
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case translation, blocks
+        case detectedSource = "detected_source"
+    }
+}

@@ -1,110 +1,241 @@
+import AppKit
 import SwiftUI
+
+// MARK: - Shared Interactive Language Direction Button (Used in Mode 1 & Mode 2)
+
+struct LanguageDirectionButton: View {
+    let source: LueurLanguage
+    let target: LueurLanguage
+    let accentTint: Color
+    let onSwap: () -> Void
+    let onPickForeign: ((LueurLanguage) -> Void)?
+
+    @State private var isHovered = false
+    @State private var flipTurns = 0
+
+    var body: some View {
+        Button {
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.78)) {
+                flipTurns += 1
+            }
+            onSwap()
+        } label: {
+            HStack(spacing: 6) {
+                Text(source.shortLabel)
+                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.primary.opacity(isHovered ? 0.95 : 0.76))
+                    .contentTransition(.numericText())
+
+                Image(systemName: isHovered ? "arrow.left.arrow.right" : "arrow.right")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundStyle(isHovered ? accentTint : .secondary)
+                    .rotationEffect(.degrees(Double(flipTurns) * 180))
+                    .frame(width: 12)
+
+                Text(target.shortLabel)
+                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.primary.opacity(isHovered ? 0.95 : 0.76))
+                    .contentTransition(.numericText())
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(.primary.opacity(isHovered ? 0.11 : 0.065))
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(.primary.opacity(isHovered ? 0.12 : 0.05), lineWidth: 0.6)
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(DirectionPillPressStyle())
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.14)) {
+                isHovered = hovering
+            }
+        }
+        .contextMenu {
+            if let onPickForeign {
+                ForEach(LueurLanguage.foreignChoices) { lang in
+                    Button(lang.displayName) {
+                        onPickForeign(lang)
+                    }
+                }
+            }
+        }
+        .help(Text(Copy.text(.modeActionSwapDirection)))
+        .accessibilityLabel(Text(Copy.text(.modeActionSwapDirection)))
+    }
+}
+
+private struct DirectionPillPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.94 : 1.0)
+            .animation(.spring(response: 0.20, dampingFraction: 0.78), value: configuration.isPressed)
+    }
+}
 
 // MARK: - Mode 1: Word / Phrase Dictionary Card
 
 struct WordModeView: View {
     @Bindable var state: LueurState
+    let isActive: Bool
     @FocusState private var isFocused: Bool
 
-    private var result: WordResult {
-        WordResult.preview(for: state.wordQuery)
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            // Minimalist frameless input row
-            HStack(spacing: 10) {
-                TextField(
-                    Copy.empty,
-                    text: $state.wordQuery,
-                    prompt: Text(Copy.text(.modePromptWord)).foregroundStyle(.tertiary)
-                )
-                .textFieldStyle(.plain)
-                .font(.system(size: 22, weight: .semibold, design: .rounded))
-                .focused($isFocused)
-                .onSubmit {
-                    state.copy(result.senses.first?.meaning ?? result.headword)
-                }
-
-                if !state.wordQuery.isEmpty {
-                    Button {
-                        state.wordQuery = Copy.empty
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 14))
-                            .foregroundStyle(.tertiary)
-                            .frame(width: 26, height: 26)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .frame(minHeight: 28)
-
-            // Phonetic whisper line
+        VStack(alignment: .leading, spacing: 14) {
+            // Top anchor row: interactive direction switcher + trailing utilities
             HStack(spacing: 8) {
-                Text(result.phonetic)
-                    .font(.system(size: 12.5, weight: .regular, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                LanguageDirectionButton(
+                    source: state.wordSourceLanguage,
+                    target: state.wordTargetLanguage,
+                    accentTint: LueurMode.word.accentTint,
+                    onSwap: { state.swapWordDirection() },
+                    onPickForeign: { state.foreignLanguage = $0 }
+                )
 
                 Spacer()
 
-                Button {
-                    let combined = result.senses
-                        .map { Copy.format(.formatSenseLine, $0.partOfSpeech, $0.meaning) }
-                        .joined(separator: Copy.text(.formatSenseSeparator))
-                    state.copy(combined)
-                } label: {
-                    Image(systemName: "doc.on.doc")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 26, height: 26)
+                if state.isWordLoading {
+                    ProgressView()
+                        .controlSize(.small)
+                } else if !state.wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    SubmitCapsuleButton(accentTint: LueurMode.word.accentTint) {
+                        state.submitWordLookup()
+                    }
                 }
-                .buttonStyle(.plain)
-            }
-            .padding(.top, -10)
 
-            HairlineDivider()
-
-            // Aligned Part-of-Speech Senses (constant vertical scan axis)
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(result.senses) { sense in
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text(sense.partOfSpeech)
-                            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 36, alignment: .trailing)
-
-                        Text(sense.meaning)
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(.primary)
-                            .lineSpacing(3)
-                            .fixedSize(horizontal: false, vertical: true)
+                if !state.wordQuery.isEmpty {
+                    ClearIconButton {
+                        state.clearWord()
+                        isFocused = true
                     }
                 }
             }
 
-            // Single distilled contextual example
-            VStack(alignment: .leading, spacing: 5) {
-                highlightedSentence(result.exampleEn, token: result.highlightToken)
-                    .font(.system(size: 13.5, weight: .regular))
-                    .foregroundStyle(.primary.opacity(0.86))
-                    .lineSpacing(3)
-
-                Text(result.exampleZh)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
-                    .lineSpacing(2)
+            // Minimalist frameless input row
+            TextField(
+                Copy.empty,
+                text: $state.wordQuery,
+                prompt: Text(Copy.text(.modePromptWord)).foregroundStyle(.tertiary)
+            )
+            .textFieldStyle(.plain)
+            .font(.system(size: 22, weight: .semibold, design: .rounded))
+            .focused($isFocused)
+            .onSubmit {
+                state.submitWordLookup()
             }
-            .padding(.top, 4)
+            .frame(minHeight: 28)
+
+            // Dynamic result / loading / error section (zero static placeholder prose)
+            if state.isWordLoading && state.wordResult == nil {
+                HairlineDivider()
+                LoadingShimmerView(lineCount: 3)
+            } else if let error = state.wordError {
+                HairlineDivider()
+                InlineErrorView(
+                    message: error,
+                    isNotConfigured: !state.llmConfiguration.isConfigured,
+                    onConfigure: { state.onOpenSettings?(.model) },
+                    onRetry: { state.submitWordLookup() }
+                )
+            } else if let result = state.wordResult {
+                wordResultSection(result)
+            }
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 20)
         .onAppear {
+            guard isActive else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                isFocused = true
+                if isActive { isFocused = true }
             }
         }
+        .onChange(of: isActive) { _, active in
+            if active {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                    if isActive { isFocused = true }
+                }
+            } else {
+                isFocused = false
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func wordResultSection(_ result: WordResult) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if !result.phonetic.isEmpty || result.headword.lowercased() != state.wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+                HStack(spacing: 8) {
+                    if result.headword.lowercased() != state.wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+                        Text(result.headword)
+                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.primary.opacity(0.9))
+                    }
+                    if !result.phonetic.isEmpty {
+                        Text(result.phonetic)
+                            .font(.system(size: 12.5, weight: .regular, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    CopyIconButton {
+                        let combined = result.senses
+                            .map { Copy.format(.formatSenseLine, $0.partOfSpeech, $0.meaning) }
+                            .joined(separator: Copy.text(.formatSenseSeparator))
+                        state.copy(combined.isEmpty ? result.headword : combined)
+                    }
+                }
+                .padding(.top, -6)
+            }
+
+            HairlineDivider()
+
+            // Aligned Part-of-Speech Senses (constant vertical scan axis)
+            if !result.senses.isEmpty {
+                VStack(alignment: .leading, spacing: 9) {
+                    ForEach(result.senses) { sense in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text(sense.partOfSpeech)
+                                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 38, alignment: .trailing)
+
+                            Text(sense.meaning)
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(.primary)
+                                .lineSpacing(3)
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+
+            // Contextual bilingual example
+            if !result.exampleSource.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    highlightedSentence(result.exampleSource, token: result.highlightToken)
+                        .font(.system(size: 13.5, weight: .regular))
+                        .foregroundStyle(.primary.opacity(0.86))
+                        .lineSpacing(3)
+                        .textSelection(.enabled)
+
+                    if !result.exampleTarget.isEmpty {
+                        Text(result.exampleTarget)
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(.secondary)
+                            .lineSpacing(2)
+                            .textSelection(.enabled)
+                    }
+                }
+                .padding(.top, 2)
+            }
+        }
+        .transition(.opacity.combined(with: .move(edge: .bottom)))
     }
 
     private func highlightedSentence(_ sentence: String, token: String) -> Text {
@@ -117,56 +248,138 @@ struct WordModeView: View {
     }
 }
 
-// MARK: - Mode 2: Foreign -> Native (Reading Comprehension)
+// MARK: - Mode 2: Unified Bidirectional Translation Card (Foreign <-> Native)
 
-struct ForeignToNativeModeView: View {
+struct TranslateModeView: View {
     @Bindable var state: LueurState
+    let isActive: Bool
     @FocusState private var isFocused: Bool
+    @Namespace private var toneNS
 
-    private var result: ForeignSentenceResult {
-        ForeignSentenceResult.preview(for: state.foreignInput, targetLang: state.targetNativeLang)
+    private var hasResult: Bool {
+        state.translateResult != nil
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            // Compact muted source input
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text(Copy.format(.formatLanguagePair, result.sourceLang, result.targetLang))
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(.primary.opacity(0.07)))
+        VStack(alignment: .leading, spacing: 14) {
+            // Top anchor row: interactive direction button (exact same position as WordModeView)
+            HStack(spacing: 8) {
+                LanguageDirectionButton(
+                    source: state.translateSourceLanguage,
+                    target: state.translateTargetLanguage,
+                    accentTint: LueurMode.translate.accentTint,
+                    onSwap: { state.swapTranslateDirection() },
+                    onPickForeign: { state.foreignLanguage = $0 }
+                )
 
-                    Spacer()
+                Spacer()
 
-                    if !state.foreignInput.isEmpty {
-                        Button {
-                            state.foreignInput = Copy.empty
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(.tertiary)
-                                .frame(width: 22, height: 22)
-                        }
-                        .buttonStyle(.plain)
+                if state.isTranslateLoading {
+                    ProgressView()
+                        .controlSize(.small)
+                } else if !state.translateInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    SubmitCapsuleButton(accentTint: LueurMode.translate.accentTint) {
+                        state.submitTranslation()
                     }
                 }
 
-                TextField(
-                    Copy.empty,
-                    text: $state.foreignInput,
-                    prompt: Text(Copy.text(.modePromptForeignToNative)).foregroundStyle(.tertiary),
-                    axis: .vertical
-                )
-                .textFieldStyle(.plain)
-                .font(.system(size: 13.5))
-                .foregroundStyle(.secondary)
-                .lineLimit(1...4)
-                .focused($isFocused)
+                if !state.translateInput.isEmpty {
+                    ClearIconButton {
+                        state.clearTranslate()
+                        isFocused = true
+                    }
+                }
             }
 
+            // Source input
+            TextField(
+                Copy.empty,
+                text: $state.translateInput,
+                prompt: Text(Copy.text(.modePromptTranslate)).foregroundStyle(.tertiary),
+                axis: .vertical
+            )
+            .textFieldStyle(.plain)
+            .font(.system(size: hasResult ? 13.5 : 15))
+            .foregroundStyle(hasResult ? .secondary : .primary)
+            .lineLimit(1...5)
+            .focused($isFocused)
+            .onSubmit {
+                state.submitTranslation()
+            }
+
+            // Tone selector (honestly revealed only when writing into a foreign language)
+            if state.isTranslateReversed {
+                toneSelectorBar
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+
+            // Result / loading / error section
+            if state.isTranslateLoading && state.translateResult == nil {
+                HairlineDivider()
+                LoadingShimmerView(lineCount: 2)
+            } else if let error = state.translateError {
+                HairlineDivider()
+                InlineErrorView(
+                    message: error,
+                    isNotConfigured: !state.llmConfiguration.isConfigured,
+                    onConfigure: { state.onOpenSettings?(.model) },
+                    onRetry: { state.submitTranslation() }
+                )
+            } else if let result = state.translateResult {
+                translateResultSection(result)
+            }
+        }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 20)
+        .onAppear {
+            guard isActive else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                if isActive { isFocused = true }
+            }
+        }
+        .onChange(of: isActive) { _, active in
+            if active {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                    if isActive { isFocused = true }
+                }
+            } else {
+                isFocused = false
+            }
+        }
+    }
+
+    private var toneSelectorBar: some View {
+        HStack(spacing: 2) {
+            ForEach(ExpressionTone.allCases) { tone in
+                let active = state.selectedTone == tone
+                Button {
+                    state.selectTone(tone)
+                } label: {
+                    Text(tone.label)
+                        .font(.system(size: 11.5, weight: active ? .semibold : .medium))
+                        .foregroundStyle(active ? .primary : .secondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4.5)
+                        .background {
+                            if active {
+                                Capsule(style: .continuous)
+                                    .fill(.primary.opacity(0.11))
+                                    .matchedGeometryEffect(id: "lueur-tone-pill", in: toneNS)
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2.5)
+        .background(Capsule(style: .continuous).fill(.primary.opacity(0.05)))
+        .animation(.spring(response: 0.26, dampingFraction: 0.86), value: state.selectedTone)
+    }
+
+    @ViewBuilder
+    private func translateResultSection(_ result: TranslateResult) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
             HairlineDivider()
 
             // Hero translation output
@@ -180,164 +393,41 @@ struct ForeignToNativeModeView: View {
 
                 Spacer(minLength: 4)
 
-                Button {
+                CopyIconButton {
                     state.copy(result.translation)
-                } label: {
-                    Image(systemName: "doc.on.doc")
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 28, height: 28)
                 }
-                .buttonStyle(.plain)
             }
 
-            // Whisper-light idiom / nuance micro-notes
+            // Idiom / nuance micro-notes (foreign -> native)
             if !result.notes.isEmpty {
                 VStack(alignment: .leading, spacing: 7) {
-                    ForEach(result.notes.indices, id: \.self) { index in
-                        let note = result.notes[index]
+                    ForEach(result.notes) { note in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(note.term)
                                 .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                                .foregroundStyle(.primary.opacity(0.76))
+                                .foregroundStyle(.primary.opacity(0.80))
                             Text(note.explanation)
                                 .font(.system(size: 12))
                                 .foregroundStyle(.secondary)
-                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
-                .padding(.top, 4)
-            }
-        }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 20)
-        .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                isFocused = true
-            }
-        }
-    }
-}
-
-// MARK: - Mode 3: Native -> Foreign (Idiomatic Expression)
-
-struct NativeToForeignModeView: View {
-    @Bindable var state: LueurState
-    @FocusState private var isFocused: Bool
-    @Namespace private var toneNS
-
-    private var result: NativeExpressionResult {
-        NativeExpressionResult.preview(for: state.nativeInput, tone: state.selectedTone)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            // Source native thought
-            HStack(alignment: .top, spacing: 8) {
-                TextField(
-                    Copy.empty,
-                    text: $state.nativeInput,
-                    prompt: Text(Copy.text(.modePromptNativeToForeign)).foregroundStyle(.tertiary),
-                    axis: .vertical
-                )
-                .textFieldStyle(.plain)
-                .font(.system(size: 14))
-                .foregroundStyle(.secondary)
-                .lineLimit(1...3)
-                .focused($isFocused)
-
-                if !state.nativeInput.isEmpty {
-                    Button {
-                        state.nativeInput = Copy.empty
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.tertiary)
-                            .frame(width: 22, height: 22)
-                    }
-                    .buttonStyle(.plain)
-                }
+                .padding(.top, 2)
             }
 
-            HairlineDivider()
-
-            // Hero idiomatic expression (click to copy)
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 10) {
-                    Text(result.primary)
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(.primary)
-                        .lineSpacing(4.5)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .contentTransition(.opacity)
-                        .id(state.selectedTone)
-
-                    Spacer(minLength: 4)
-
-                    Button {
-                        state.copy(result.primary)
-                    } label: {
-                        Image(systemName: "doc.on.doc")
-                            .font(.system(size: 12.5, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 28, height: 28)
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                // Liquid Glass Tone Segmented Capsule
-                GlassEffectContainer(spacing: 4) {
-                    HStack(spacing: 4) {
-                        ForEach(ExpressionTone.allCases) { tone in
-                            let active = state.selectedTone == tone
-                            Button {
-                                withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
-                                    state.selectedTone = tone
-                                }
-                            } label: {
-                                Text(tone.label)
-                                    .font(.system(size: 11.5, weight: active ? .semibold : .medium))
-                                    .foregroundStyle(active ? .primary : .secondary)
-                                    .padding(.horizontal, 11)
-                                    .padding(.vertical, 5)
-                                    .contentShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .glassEffect(
-                                active
-                                    ? .regular.tint(LueurMode.nativeToForeign.accentTint.opacity(0.18)).interactive()
-                                    : .identity,
-                                in: Capsule()
-                            )
-                            .glassEffectID(active ? "active-tone" : tone.id, in: toneNS)
-                        }
-                    }
-                    .padding(3)
-                    .background(Capsule().fill(.primary.opacity(0.05)))
-                }
-            }
-
-            // Click-to-copy alternative expressions
+            // Click-to-copy alternative expressions (native -> foreign)
             if !result.alternatives.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 5) {
                     ForEach(result.alternatives, id: \.self) { alt in
                         AlternativeRow(text: alt) {
                             state.copy(alt)
                         }
                     }
                 }
-                .padding(.top, 2)
             }
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 20)
-        .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                isFocused = true
-            }
-        }
+        .transition(.opacity.combined(with: .move(edge: .bottom)))
     }
 }
 
@@ -386,40 +476,65 @@ private struct AlternativeRow: View {
     }
 }
 
-// MARK: - Mode 4: Image Translation Card
+// MARK: - Mode 3: Image Translation Card
 
 struct ImageModeView: View {
     @Bindable var state: LueurState
-    private var sample: ImageTranslationResult { ImageTranslationResult.sample }
+
+    private static let screenCapturePrivacyURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            // Captured region preview + quick recapture trigger
-            HStack(spacing: 12) {
-                Group {
-                    if let nsImage = state.capturedImage {
-                        Image(nsImage: nsImage)
-                            .resizable()
-                            .scaledToFill()
-                    } else {
-                        SimulatedCapturePreview()
-                    }
+            if let nsImage = state.capturedImage {
+                capturedHeader(nsImage: nsImage)
+
+                if state.isImageLoading && state.imageResult == nil {
+                    HairlineDivider()
+                    LoadingShimmerView(lineCount: 2)
+                } else if let error = state.imageError {
+                    HairlineDivider()
+                    InlineErrorView(
+                        message: error,
+                        isNotConfigured: !state.llmConfiguration.isConfigured,
+                        onConfigure: { state.onOpenSettings?(.model) },
+                        onRetry: { state.submitImageTranslation() }
+                    )
+                } else if let result = state.imageResult {
+                    imageResultSection(result)
                 }
+            } else if state.capturePermissionMissing {
+                permissionEmptyState
+            } else {
+                readyToCaptureEmptyState
+            }
+        }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 20)
+    }
+
+    private func capturedHeader(nsImage: NSImage) -> some View {
+        HStack(spacing: 12) {
+            Image(nsImage: nsImage)
+                .resizable()
+                .scaledToFill()
                 .frame(width: 112, height: 64)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(.white.opacity(0.22), lineWidth: 0.75)
+                        .strokeBorder(.primary.opacity(0.14), lineWidth: 0.75)
                 )
 
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(sample.detectedSource)
+            VStack(alignment: .leading, spacing: 5) {
+                if let detected = state.imageResult?.detectedSource, !detected.isEmpty {
+                    Text(detected)
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
                         .background(Capsule().fill(.primary.opacity(0.07)))
+                }
 
+                if state.capturePixelSize.width > 0 {
                     Text(
                         Copy.format(
                             .formatPixelDimensions,
@@ -430,26 +545,36 @@ struct ImageModeView: View {
                     .font(.system(size: 11.5, design: .monospaced))
                     .foregroundStyle(.tertiary)
                 }
-
-                Spacer()
-
-                Button {
-                    state.onRequestCapture?()
-                } label: {
-                    Image(systemName: "viewfinder")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(.primary.opacity(0.85))
-                        .frame(width: 34, height: 34)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.clear.interactive(), in: Circle())
             }
 
+            Spacer()
+
+            if state.isImageLoading {
+                ProgressView()
+                    .controlSize(.small)
+            }
+
+            Button {
+                state.onRequestCapture?()
+            } label: {
+                Image(systemName: "viewfinder")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.primary.opacity(0.85))
+                    .frame(width: 34, height: 34)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.clear.interactive(), in: Circle())
+            .help(Text(Copy.text(.modeActionRecapture)))
+        }
+    }
+
+    @ViewBuilder
+    private func imageResultSection(_ result: ImageTranslationResult) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
             HairlineDivider()
 
-            // Hero translated text from visual capture
             HStack(alignment: .top, spacing: 10) {
-                Text(sample.translation)
+                Text(result.translation)
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(.primary)
                     .lineSpacing(5)
@@ -458,23 +583,99 @@ struct ImageModeView: View {
 
                 Spacer(minLength: 4)
 
+                CopyIconButton {
+                    state.copy(result.translation)
+                }
+            }
+
+            if !result.blocks.isEmpty {
+                FlowChipsRow(blocks: result.blocks) { translated in
+                    state.copy(translated)
+                }
+            }
+        }
+        .transition(.opacity.combined(with: .move(edge: .bottom)))
+    }
+
+    private var readyToCaptureEmptyState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "viewfinder")
+                .font(.system(size: 24, weight: .light))
+                .foregroundStyle(.secondary)
+
+            Text(Copy.text(.modeImageEmptyTitle))
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+
+            Button {
+                state.onRequestCapture?()
+            } label: {
+                Text(Copy.text(.modeActionStartCapture))
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6.5)
+                    .background(Capsule(style: .continuous).fill(.primary.opacity(0.09)))
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+    }
+
+    private var permissionEmptyState: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "rectangle.dashed.badge.record")
+                .font(.system(size: 22, weight: .light))
+                .foregroundStyle(.secondary)
+
+            Text(Copy.text(.modeImageNoPermission))
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 8) {
                 Button {
-                    state.copy(sample.translation)
+                    if let url = URL(string: Self.screenCapturePrivacyURL) {
+                        NSWorkspace.shared.open(url)
+                    }
                 } label: {
-                    Image(systemName: "doc.on.doc")
-                        .font(.system(size: 12.5, weight: .medium))
+                    Text(Copy.text(.alertOpenSystemSettings))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5.5)
+                        .background(Capsule(style: .continuous).fill(.primary.opacity(0.09)))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    state.onRequestCapture?()
+                } label: {
+                    Text(Copy.text(.modeActionRecapture))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
-                        .frame(width: 28, height: 28)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5.5)
+                        .background(Capsule(style: .continuous).fill(.primary.opacity(0.05)))
                 }
                 .buttonStyle(.plain)
             }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+    }
+}
 
-            // Distilled visual label pairs
-            HStack(spacing: 8) {
-                ForEach(sample.blocks.indices, id: \.self) { idx in
-                    let pair = sample.blocks[idx]
+private struct FlowChipsRow: View {
+    let blocks: [ImageTranslationBlock]
+    let onCopy: (String) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 7) {
+                ForEach(blocks) { pair in
                     Button {
-                        state.copy(pair.translated)
+                        onCopy(pair.translated)
                     } label: {
                         HStack(spacing: 5) {
                             Text(pair.original)
@@ -493,39 +694,135 @@ struct ImageModeView: View {
                 }
             }
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 20)
     }
 }
 
-private struct SimulatedCapturePreview: View {
+// MARK: - Micro Utility Controls
+
+private struct SubmitCapsuleButton: View {
+    let accentTint: Color
+    let action: () -> Void
+    @State private var isHovered = false
+
     var body: some View {
-        ZStack(alignment: .leading) {
-            LinearGradient(
-                colors: [
-                    Color(red: 0.14, green: 0.18, blue: 0.25),
-                    Color(red: 0.20, green: 0.22, blue: 0.30)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            VStack(alignment: .leading, spacing: 4) {
-                Text(Copy.text(.captureSimulatedPreviewTitle))
-                    .font(.system(size: 8.5, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(.white.opacity(0.35))
-                    .frame(width: 72, height: 3)
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(.white.opacity(0.22))
-                    .frame(width: 54, height: 3)
+        Button(action: action) {
+            Image(systemName: "arrow.up")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.primary)
+                .frame(width: 24, height: 24)
+                .background(
+                    Circle()
+                        .fill(accentTint.opacity(isHovered ? 0.34 : 0.22))
+                )
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help(Text(Copy.text(.modeActionSubmit)))
+    }
+}
+
+private struct ClearIconButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.tertiary)
+                .frame(width: 22, height: 22)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(Text(Copy.text(.modeActionClear)))
+    }
+}
+
+private struct CopyIconButton: View {
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "doc.on.doc")
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(isHovered ? .primary : .secondary)
+                .frame(width: 28, height: 28)
+                .background(
+                    Circle()
+                        .fill(.primary.opacity(isHovered ? 0.08 : 0))
+                )
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help(Text(Copy.text(.modeActionCopy)))
+    }
+}
+
+private struct LoadingShimmerView: View {
+    let lineCount: Int
+    @State private var pulse = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            ForEach(0..<lineCount, id: \.self) { index in
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(.primary.opacity(pulse ? 0.11 : 0.05))
+                    .frame(
+                        maxWidth: index == lineCount - 1 ? 240 : .infinity,
+                        minHeight: index == 0 ? 15 : 11,
+                        maxHeight: index == 0 ? 15 : 11
+                    )
             }
-            .padding(10)
+        }
+        .padding(.vertical, 4)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
+                pulse = true
+            }
         }
     }
 }
 
-// MARK: - Subtle Structural Divider
+private struct InlineErrorView: View {
+    let message: String
+    let isNotConfigured: Bool
+    let onConfigure: () -> Void
+    let onRetry: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: isNotConfigured ? "sparkles" : "exclamationmark.circle")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.secondary)
+
+            Text(message)
+                .font(.system(size: 12.5))
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+
+            Spacer(minLength: 8)
+
+            Button {
+                if isNotConfigured {
+                    onConfigure()
+                } else {
+                    onRetry()
+                }
+            } label: {
+                Text(Copy.text(isNotConfigured ? .modeErrorConfigureModel : .modeErrorRetry))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4.5)
+                    .background(Capsule(style: .continuous).fill(.primary.opacity(0.09)))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.vertical, 2)
+    }
+}
 
 private struct HairlineDivider: View {
     var body: some View {

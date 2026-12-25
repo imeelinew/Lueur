@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct LueurRootView: View {
@@ -7,6 +8,9 @@ struct LueurRootView: View {
 
     @Namespace private var glassNS
     @State private var lastDragTranslation: CGSize = .zero
+    @State private var cardHeights: [LueurMode: CGFloat] = [:]
+
+    private let cardWidth: CGFloat = 456
 
     private var isVisible: Bool {
         state.phase == .dock || state.activeMode != nil
@@ -23,27 +27,27 @@ struct LueurRootView: View {
                     }
                 }
 
-            // spacing: 8 stays below the 12pt dock gap so resting circles remain pristine and undistorted,
-            // while still merging smoothly during notch emergence (spacing: -14).
             GlassEffectContainer(spacing: 8) {
                 VStack(spacing: 12) {
                     if let activeMode = state.activeMode {
-                        expandedStack(for: activeMode)
+                        expandedWorkspace(for: activeMode)
+                            .transition(.opacity.combined(with: .offset(y: -10)))
                     } else {
                         dropletDock
+                            .transition(.opacity)
                     }
                 }
                 .padding(.top, topAnchorInset)
             }
             .offset(y: isVisible ? 0 : -44)
-            .scaleEffect(isVisible ? 1.0 : 0.58, anchor: .top)
+            .scaleEffect(isVisible ? 1.0 : 0.64, anchor: .top)
             .opacity(isVisible ? 1.0 : 0.0)
-            .animation(.spring(response: 0.44, dampingFraction: 0.76), value: state.phase)
+            .animation(.spring(response: 0.38, dampingFraction: 0.80), value: isVisible)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    // MARK: - Liquid Glass Droplets
+    // MARK: - Four Liquid Glass Droplets (Word, Translate, Image, Live Caption)
 
     private var dropletDock: some View {
         HStack(spacing: state.phase == .dock ? 12 : -14) {
@@ -67,7 +71,6 @@ struct LueurRootView: View {
                 }
             }
         }
-        // Keep the current label open across gaps. Only leaving the row clears it.
         .contentShape(Rectangle())
         .onHover { inside in
             if !inside { setDockHover(nil) }
@@ -75,93 +78,89 @@ struct LueurRootView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
+        .animation(.spring(response: 0.38, dampingFraction: 0.78), value: state.phase == .dock)
     }
 
     private func setDockHover(_ mode: LueurMode?) {
         guard state.phase == .dock, state.hoveredMode != mode else { return }
-        withAnimation(.smooth(duration: 0.22)) {
+        withAnimation(.smooth(duration: 0.20)) {
             state.hoveredMode = mode
             if mode != nil { state.keyboardFocusedMode = nil }
         }
     }
 
-    // MARK: - Expanded Liquid Glass Workspace
+    // MARK: - Symmetrical Expanded Workspace with Synchronized Horizontal Deck
 
-    private func expandedStack(for activeMode: LueurMode) -> some View {
-        VStack(spacing: 10) {
-            // Top whisper-quiet mode switcher & pin control
-            HStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    ForEach(LueurMode.allCases) { mode in
-                        let selected = mode == activeMode
-                        Button {
-                            state.selectMode(mode)
-                        } label: {
-                            HStack(spacing: 5) {
-                                ModeGlyph(mode: mode, size: 13, isActive: selected)
-                                if selected {
-                                    Text(mode.label)
-                                        .font(.system(size: 12, weight: .medium))
-                                        .foregroundStyle(.primary)
-                                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
-                                }
-                            }
-                            .padding(.horizontal, selected ? 11 : 8)
-                            .frame(height: 28)
-                            .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .background {
-                            if selected {
-                                Capsule()
-                                    .fill(.primary.opacity(0.10))
-                            }
-                        }
-                        .animation(.spring(response: 0.32, dampingFraction: 0.78), value: activeMode)
-                    }
+    private func expandedWorkspace(for activeMode: LueurMode) -> some View {
+        let activeIndex = activeMode.workspaceIndex
+        let deckSpring = Animation.spring(response: 0.30, dampingFraction: 0.86)
+
+        return VStack(spacing: 10) {
+            // Symmetrical Top Command Triad: [ Back ]  [ Sliding Mode Pill ]  [ Pin ]
+            HStack(spacing: 10) {
+                TopOrbButton(
+                    symbolName: "chevron.left",
+                    symbolSize: 12.5,
+                    isActive: false,
+                    accentTint: activeMode.accentTint,
+                    helpText: Copy.text(.modeActionBack)
+                ) {
+                    state.returnToDock()
                 }
-                .padding(3)
-                .glassEffect(.regular.interactive(), in: Capsule())
 
-                // Tear-off / Pin toggle bead
-                Button {
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                WorkspaceModeBar(
+                    activeMode: activeMode,
+                    onSelect: { mode in
+                        state.selectMode(mode, fromExpandedBar: true)
+                    }
+                )
+
+                TopOrbButton(
+                    symbolName: state.isPinned ? "pin.fill" : "pin",
+                    symbolSize: 11.5,
+                    isActive: state.isPinned,
+                    accentTint: activeMode.accentTint,
+                    helpText: Copy.text(state.isPinned ? .modeActionUnpin : .modeActionPin)
+                ) {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
                         state.isPinned.toggle()
                     }
                     state.onTogglePin?(state.isPinned)
-                } label: {
-                    Image(systemName: state.isPinned ? "pin.fill" : "pin")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(state.isPinned ? .primary : .secondary)
-                        .frame(width: 32, height: 32)
-                        .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
-                .glassEffect(
-                    state.isPinned
-                        ? .regular.tint(activeMode.accentTint.opacity(0.22)).interactive()
-                        : .regular.interactive(),
-                    in: Circle()
-                )
             }
             .gesture(tearOffDragGesture)
 
-            // Main Liquid Glass Translation Surface (morphed from the active droplet)
-            VStack(spacing: 0) {
-                switch activeMode {
-                case .word:
-                    WordModeView(state: state)
-                case .foreignToNative:
-                    ForeignToNativeModeView(state: state)
-                case .nativeToForeign:
-                    NativeToForeignModeView(state: state)
-                case .image:
-                    ImageModeView(state: state)
+            // Stable Liquid Glass Card Shell — cards slide horizontally in exact lockstep with the top capsule
+            ZStack(alignment: .topLeading) {
+                ForEach(LueurMode.workspaceModes) { mode in
+                    let delta = CGFloat(mode.workspaceIndex - activeIndex)
+                    let isCurrent = mode == activeMode
+
+                    workspaceContent(for: mode, isActive: isCurrent)
+                        .frame(width: cardWidth, alignment: .topLeading)
+                        .onGeometryChange(for: CGFloat.self) { proxy in
+                            proxy.size.height
+                        } action: { newHeight in
+                            if newHeight > 1 {
+                                cardHeights[mode] = newHeight
+                            }
+                        }
+                        .offset(x: delta * cardWidth)
+                        .opacity(isCurrent ? 1.0 : 0.0)
+                        .allowsHitTesting(isCurrent)
+                        .accessibilityHidden(!isCurrent)
                 }
             }
-            .frame(width: 446)
+            .frame(
+                width: cardWidth,
+                height: cardHeights[activeMode],
+                alignment: .topLeading
+            )
+            .clipped()
             .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .glassEffectID(activeMode.id, in: glassNS)
+            .glassEffectID("lueur-workspace-surface", in: glassNS)
+            .animation(deckSpring, value: activeIndex)
+            .animation(deckSpring, value: cardHeights[activeMode])
             .overlay(alignment: .bottom) {
                 if state.copiedLabel != nil {
                     HStack(spacing: 5) {
@@ -181,6 +180,20 @@ struct LueurRootView: View {
         }
     }
 
+    @ViewBuilder
+    private func workspaceContent(for mode: LueurMode, isActive: Bool) -> some View {
+        switch mode {
+        case .word:
+            WordModeView(state: state, isActive: isActive)
+        case .translate:
+            TranslateModeView(state: state, isActive: isActive)
+        case .image:
+            ImageModeView(state: state)
+        case .liveCaption:
+            EmptyView()
+        }
+    }
+
     private var tearOffDragGesture: some Gesture {
         DragGesture(minimumDistance: 3)
             .onChanged { value in
@@ -197,6 +210,184 @@ struct LueurRootView: View {
     }
 }
 
+// MARK: - Symmetrical Left/Right Circular Liquid Glass Orbs
+
+private struct TopOrbButton: View {
+    let symbolName: String
+    let symbolSize: CGFloat
+    let isActive: Bool
+    let accentTint: Color
+    let helpText: String
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbolName)
+                .font(.system(size: symbolSize, weight: .semibold))
+                .foregroundStyle(isActive || isHovered ? .primary : .secondary)
+                .frame(width: 36, height: 36)
+                .contentShape(Circle())
+        }
+        .buttonStyle(OrbPressStyle())
+        .glassEffect(
+            isActive
+                ? .regular.tint(accentTint.opacity(0.24)).interactive()
+                : .regular.interactive(),
+            in: Circle()
+        )
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.14)) {
+                isHovered = hovering
+            }
+        }
+        .help(Text(helpText))
+        .accessibilityLabel(Text(helpText))
+    }
+}
+
+private struct OrbPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.91 : 1.0)
+            .animation(.spring(response: 0.22, dampingFraction: 0.78), value: configuration.isPressed)
+    }
+}
+
+// MARK: - Luminous Sliding Liquid Glass Workspace Mode Bar
+
+private struct WorkspaceModeBar: View {
+    let activeMode: LueurMode
+    let onSelect: (LueurMode) -> Void
+
+    @Namespace private var tabNS
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var hoveredMode: LueurMode? = nil
+    @State private var segmentFrames: [LueurMode: CGRect] = [:]
+    @State private var isScrubbing = false
+    @State private var lastScrubMode: LueurMode? = nil
+
+    private let trackSpace = "lueur-mode-bar-track"
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(LueurMode.workspaceModes) { mode in
+                tabSegment(for: mode)
+            }
+        }
+        .padding(3)
+        .coordinateSpace(name: trackSpace)
+        .onPreferenceChange(ModeSegmentFrameKey.self) { segmentFrames = $0 }
+        .glassEffect(.regular.interactive(), in: Capsule())
+        .overlay(ArrowCursorOverlay().allowsHitTesting(false))
+        .contentShape(Capsule())
+        .gesture(scrubGesture)
+        .animation(.spring(response: 0.30, dampingFraction: 0.86), value: activeMode)
+    }
+
+    private func tabSegment(for mode: LueurMode) -> some View {
+        let isSelected = mode == activeMode
+        let isHovered = hoveredMode == mode
+        let labelOpacity: Double = isSelected ? 1.0 : (isHovered ? 0.86 : 0.58)
+
+        return HStack(spacing: 6) {
+            ModeGlyph(mode: mode, size: 13.5, isActive: isSelected || isHovered)
+            Text(mode.label)
+                .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
+                .foregroundStyle(.primary.opacity(labelOpacity))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 30)
+        .background {
+            if isSelected {
+                selectedCapsule
+                    .matchedGeometryEffect(id: "lueur-active-tab", in: tabNS)
+            } else if isHovered {
+                Capsule(style: .continuous)
+                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05))
+            }
+        }
+        .background {
+            GeometryReader { proxy in
+                let frame = proxy.frame(in: .named(trackSpace))
+                Color.clear.preference(key: ModeSegmentFrameKey.self, value: [mode: frame])
+            }
+        }
+        .contentShape(Capsule())
+        .onHover { inside in
+            withAnimation(.easeOut(duration: 0.14)) {
+                hoveredMode = inside ? mode : (hoveredMode == mode ? nil : hoveredMode)
+            }
+        }
+    }
+
+    private var scrubGesture: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(trackSpace))
+            .onChanged { value in
+                isScrubbing = true
+                guard let target = mode(at: value.location.x) else { return }
+                if target != activeMode {
+                    if lastScrubMode != target {
+                        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                        lastScrubMode = target
+                    }
+                    onSelect(target)
+                }
+            }
+            .onEnded { value in
+                isScrubbing = false
+                lastScrubMode = nil
+                if let target = mode(at: value.location.x), target != activeMode {
+                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                    onSelect(target)
+                }
+            }
+    }
+
+    private var selectedCapsule: some View {
+        let dark = colorScheme == .dark
+        return Capsule(style: .continuous)
+            .fill(dark ? Color.white.opacity(0.18) : Color.white.opacity(0.88))
+            .overlay {
+                Capsule(style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(dark ? 0.34 : 0.95),
+                                Color.primary.opacity(dark ? 0.08 : 0.08),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.6
+                    )
+            }
+            .shadow(
+                color: Color.black.opacity(dark ? 0.28 : 0.10),
+                radius: isScrubbing ? 4.5 : 2.5,
+                y: isScrubbing ? 2 : 1
+            )
+    }
+
+    private func mode(at x: CGFloat) -> LueurMode? {
+        LueurMode.workspaceModes.first { mode in
+            guard let frame = segmentFrames[mode] else { return false }
+            return frame.minX <= x && x <= frame.maxX
+        } ?? LueurMode.workspaceModes.min {
+            abs((segmentFrames[$0]?.midX ?? 0) - x) < abs((segmentFrames[$1]?.midX ?? 0) - x)
+        }
+    }
+}
+
+private struct ModeSegmentFrameKey: PreferenceKey {
+    static var defaultValue: [LueurMode: CGRect] { [:] }
+    static func reduce(value: inout [LueurMode: CGRect], nextValue: () -> [LueurMode: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
+
 // MARK: - Single Liquid Glass Droplet
 
 private struct DropletPressButtonStyle: ButtonStyle {
@@ -205,7 +396,7 @@ private struct DropletPressButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.94 : (isFocused ? 1.03 : 1.0))
-            .animation(.spring(response: 0.24, dampingFraction: 0.72), value: configuration.isPressed)
+            .animation(.spring(response: 0.24, dampingFraction: 0.74), value: configuration.isPressed)
     }
 }
 

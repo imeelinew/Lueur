@@ -17,8 +17,8 @@ final class NotchPanelController {
     private var previousApp: NSRunningApplication?
     private var activeScreen: NSScreen?
 
-    private let panelWidth: CGFloat = 560
-    private let panelHeight: CGFloat = 560
+    private let panelWidth: CGFloat = 580
+    private let panelHeight: CGFloat = 620
 
     init(state: LueurState) {
         self.state = state
@@ -71,20 +71,9 @@ final class NotchPanelController {
         // Allow one frame at hidden/notch origin before springing out
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.74)) {
+            withAnimation(.spring(response: 0.40, dampingFraction: 0.76)) {
                 self.state.phase = .dock
             }
-        }
-    }
-
-    func presentModeDirectly(_ mode: LueurMode) {
-        if state.phase == .hidden {
-            presentDock()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { [weak self] in
-                self?.state.selectMode(mode)
-            }
-        } else {
-            state.selectMode(mode)
         }
     }
 
@@ -97,7 +86,7 @@ final class NotchPanelController {
         state.keyboardFocusedMode = nil
         state.isPinned = false
 
-        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
             state.phase = .hidden
         }
 
@@ -117,7 +106,7 @@ final class NotchPanelController {
         let screen = activeScreen ?? screenForMouseLocation()
         activeScreen = screen
 
-        withAnimation(.spring(response: 0.26, dampingFraction: 0.88)) {
+        withAnimation(.spring(response: 0.24, dampingFraction: 0.88)) {
             state.hoveredMode = nil
             state.keyboardFocusedMode = nil
             state.phase = .capturing
@@ -139,7 +128,7 @@ final class NotchPanelController {
             NSApp.activate(ignoringOtherApps: true)
             panel?.makeKeyAndOrderFront(nil)
             installMonitors()
-            withAnimation(.spring(response: 0.40, dampingFraction: 0.76)) {
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
                 state.phase = .dock
             }
         } else {
@@ -151,13 +140,19 @@ final class NotchPanelController {
     private func completeCapture(rectInScreenView: CGRect, on screen: NSScreen) {
         closeCaptureOverlay()
         state.capturePixelSize = CGSize(
-            width: max(80, rectInScreenView.width.rounded()),
-            height: max(48, rectInScreenView.height.rounded())
+            width: max(40, rectInScreenView.width.rounded()),
+            height: max(30, rectInScreenView.height.rounded())
         )
+        state.imageResult = nil
+        state.imageError = nil
 
         Task { @MainActor [weak self] in
             guard let self else { return }
-            let image = await self.tryCaptureRegion(rectInScreenView: rectInScreenView, on: screen)
+            let hasAccess = CGPreflightScreenCaptureAccess()
+            self.state.capturePermissionMissing = !hasAccess
+            let image = hasAccess
+                ? await self.tryCaptureRegion(rectInScreenView: rectInScreenView, on: screen)
+                : nil
             self.state.capturedImage = image
 
             self.ensurePanelExists(on: screen)
@@ -166,15 +161,17 @@ final class NotchPanelController {
             self.panel?.makeKeyAndOrderFront(nil)
             self.installMonitors()
 
-            withAnimation(.spring(response: 0.44, dampingFraction: 0.78)) {
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
                 self.state.phase = .expanded(.image)
+            }
+
+            if image != nil {
+                self.state.submitImageTranslation()
             }
         }
     }
 
     private func tryCaptureRegion(rectInScreenView: CGRect, on screen: NSScreen) async -> NSImage? {
-        // Only invoke ScreenCaptureKit if permission is already granted, so UI prototype never stalls on a system prompt
-        guard CGPreflightScreenCaptureAccess() else { return nil }
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             let screenNumber = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
@@ -256,7 +253,7 @@ final class NotchPanelController {
             let homeX = notchHorizontalCenter(on: screen) - panelWidth / 2
             let dist = hypot(origin.x - homeX, origin.y - homeY)
             if dist > 32 {
-                withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
                     state.isPinned = true
                 }
             }
@@ -309,7 +306,6 @@ final class NotchPanelController {
         if screen.safeAreaInsets.top > 0 {
             return screen.safeAreaInsets.top + 8
         }
-        // Standard menu bar height fallback on non-notch displays
         let menuBarHeight = max(24, screen.frame.maxY - screen.visibleFrame.maxY)
         return menuBarHeight + 8
     }
@@ -365,18 +361,6 @@ final class NotchPanelController {
                 cancelCapture(returnToDock: true)
                 return true
             }
-            if event.keyCode == 36 || event.keyCode == 49 { // Return / Space quick demo capture
-                if let screen = activeScreen ?? NSScreen.main {
-                    let demoRect = CGRect(
-                        x: screen.frame.width * 0.35,
-                        y: screen.frame.height * 0.30,
-                        width: 420,
-                        height: 210
-                    )
-                    completeCapture(rectInScreenView: demoRect, on: screen)
-                }
-                return true
-            }
             return false
 
         case .dock:
@@ -400,13 +384,13 @@ final class NotchPanelController {
                 state.selectMode(.word)
                 return true
             case 19: // 2
-                state.selectMode(.foreignToNative)
+                state.selectMode(.translate)
                 return true
             case 20: // 3
-                state.selectMode(.nativeToForeign)
+                state.selectMode(.image)
                 return true
             case 21: // 4
-                state.selectMode(.image)
+                state.selectMode(.liveCaption)
                 return true
             default:
                 return false
@@ -417,13 +401,20 @@ final class NotchPanelController {
                 state.returnToDock()
                 return true
             }
-            // Cmd + 1..4 switches mode seamlessly while typing
+            // Local shortcut to swap translation direction
+            if let swapBinding = AppShortcutSlot.swapDirection.shortcut, swapBinding.matches(event: event) {
+                state.swapActiveDirection()
+                return true
+            }
+            // Cmd + 1..3 switches workspace tabs seamlessly while typing
             if event.modifierFlags.contains(.command) {
                 switch event.keyCode {
-                case 18: state.selectMode(.word); return true
-                case 19: state.selectMode(.foreignToNative); return true
-                case 20: state.selectMode(.nativeToForeign); return true
-                case 21: state.selectMode(.image); return true
+                case 18: state.selectMode(.word, fromExpandedBar: true); return true
+                case 19: state.selectMode(.translate, fromExpandedBar: true); return true
+                case 20: state.selectMode(.image, fromExpandedBar: true); return true
+                case 43: // Cmd + , opens Settings
+                    state.onOpenSettings?(nil)
+                    return true
                 default: break
                 }
             }

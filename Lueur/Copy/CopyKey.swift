@@ -12,17 +12,33 @@ enum CopyKey: String, CaseIterable, Sendable {
 
     // Modes
     case modeWordLabel = "mode.word.label"
-    case modeForeignToNativeLabel = "mode.foreign_to_native.label"
-    case modeNativeToForeignLabel = "mode.native_to_foreign.label"
+    case modeTranslateLabel = "mode.translate.label"
     case modeImageLabel = "mode.image.label"
+    case modeLiveCaptionLabel = "mode.live_caption.label"
 
     case modeGlyphWord = "mode.glyph.word"
-    case modeGlyphLatin = "mode.glyph.latin"
-    case modeGlyphNative = "mode.glyph.native"
 
     case modePromptWord = "mode.prompt.word"
-    case modePromptForeignToNative = "mode.prompt.foreign_to_native"
-    case modePromptNativeToForeign = "mode.prompt.native_to_foreign"
+    case modePromptTranslate = "mode.prompt.translate"
+
+    case modeActionBack = "mode.action.back"
+    case modeActionPin = "mode.action.pin"
+    case modeActionUnpin = "mode.action.unpin"
+    case modeActionSwapDirection = "mode.action.swap_direction"
+    case modeActionSubmit = "mode.action.submit"
+    case modeActionClear = "mode.action.clear"
+    case modeActionCopy = "mode.action.copy"
+    case modeActionRecapture = "mode.action.recapture"
+    case modeActionStartCapture = "mode.action.start_capture"
+
+    case modeImageEmptyTitle = "mode.image.empty_title"
+    case modeImageNoPermission = "mode.image.no_permission"
+    case modeWordHint = "mode.word.hint"
+    case modeTranslateHint = "mode.translate.hint"
+    case modeLoading = "mode.loading"
+    case modeErrorModelNotConfigured = "mode.error.model_not_configured"
+    case modeErrorConfigureModel = "mode.error.configure_model"
+    case modeErrorRetry = "mode.error.retry"
 
     // Expression Tones
     case toneNatural = "tone.natural"
@@ -30,22 +46,81 @@ enum CopyKey: String, CaseIterable, Sendable {
     case toneFormal = "tone.formal"
     case toneConcise = "tone.concise"
 
+    // Temperature Presets
+    case tempPrecise = "temp.precise"
+    case tempBalanced = "temp.balanced"
+    case tempCreative = "temp.creative"
+
+    // Appearance
+    case appearanceSystem = "appearance.system"
+    case appearanceLight = "appearance.light"
+    case appearanceDark = "appearance.dark"
+
     // Feedback
     case feedbackCopied = "feedback.copied"
 
     // Capture Overlay
     case captureEscapeBadge = "capture.escape_badge"
-    case captureSimulatedPreviewTitle = "capture.simulated_preview_title"
 
-    // Settings
-    case settingsSectionShortcut = "settings.section.shortcut"
+    // Settings Shell & Navigation
+    case settingsSearchPlaceholder = "settings.search.placeholder"
+    case settingsSearchEmpty = "settings.search.empty"
+    case settingsNavBack = "settings.nav.back"
+    case settingsNavForward = "settings.nav.forward"
+
+    // Settings Tabs
+    case settingsTabGeneral = "settings.tab.general"
+    case settingsTabAppearance = "settings.tab.appearance"
+    case settingsTabModel = "settings.tab.model"
+    case settingsTabShortcuts = "settings.tab.shortcuts"
+    case settingsTabAbout = "settings.tab.about"
+
+    // Settings General
     case settingsSectionLanguage = "settings.section.language"
     case settingsSectionExperience = "settings.section.experience"
-    case settingsGlobalShortcut = "settings.global_shortcut"
-    case settingsRecordingShortcut = "settings.recording_shortcut"
     case settingsNativeLanguage = "settings.native_language"
     case settingsDefaultForeignLanguage = "settings.default_foreign_language"
     case settingsAutoPrefillSelection = "settings.auto_prefill_selection"
+    case settingsAutoPrefillDescription = "settings.auto_prefill_description"
+    case settingsDefaultTone = "settings.default_tone"
+    case settingsDefaultToneDescription = "settings.default_tone_description"
+
+    // Settings Appearance
+    case settingsSectionColorScheme = "settings.section.color_scheme"
+
+    // Settings Model (OpenAI Compatible)
+    case settingsSectionEndpoint = "settings.section.endpoint"
+    case settingsSectionGeneration = "settings.section.generation"
+    case settingsSectionConnection = "settings.section.connection"
+    case settingsBaseURL = "settings.base_url"
+    case settingsBaseURLPlaceholder = "settings.base_url.placeholder"
+    case settingsAPIKey = "settings.api_key"
+    case settingsAPIKeyPlaceholder = "settings.api_key.placeholder"
+    case settingsModelName = "settings.model_name"
+    case settingsModelNamePlaceholder = "settings.model_name.placeholder"
+    case settingsTemperature = "settings.temperature"
+    case settingsTemperatureDescription = "settings.temperature.description"
+    case settingsTestConnection = "settings.test_connection"
+    case settingsTestingConnection = "settings.testing_connection"
+    case settingsConnectionSuccessFormat = "settings.connection_success_format"
+    case settingsShowKey = "settings.show_key"
+    case settingsHideKey = "settings.hide_key"
+
+    // Settings Shortcuts
+    case settingsSectionGlobalShortcut = "settings.section.global_shortcut"
+    case settingsSectionLocalShortcut = "settings.section.local_shortcut"
+    case settingsGlobalShortcut = "settings.global_shortcut"
+    case settingsGlobalShortcutDescription = "settings.global_shortcut.description"
+    case settingsSwapDirectionShortcut = "settings.swap_direction_shortcut"
+    case settingsSwapDirectionDescription = "settings.swap_direction.description"
+    case settingsPressShortcut = "settings.press_shortcut"
+    case settingsRecordShortcut = "settings.record_shortcut"
+    case settingsClearShortcut = "settings.clear_shortcut"
+    case settingsResetShortcut = "settings.reset_shortcut"
+
+    // Settings About
+    case settingsVersionFormat = "settings.version_format"
+    case settingsAboutTagline = "settings.about.tagline"
 
     // Languages
     case languageZhHansName = "language.zh_hans.name"
@@ -53,23 +128,30 @@ enum CopyKey: String, CaseIterable, Sendable {
     case languageJaName = "language.ja.name"
     case languageEnName = "language.en.name"
     case languageFrName = "language.fr.name"
+    case languageKoName = "language.ko.name"
+    case languageDeName = "language.de.name"
+
     case languageZhHansShort = "language.zh_hans.short"
     case languageZhHantShort = "language.zh_hant.short"
-    case languageJaNativeShort = "language.ja.native_short"
+    case languageJaShort = "language.ja.short"
     case languageEnShort = "language.en.short"
-    case languageJaForeignShort = "language.ja.foreign_short"
     case languageFrShort = "language.fr.short"
+    case languageKoShort = "language.ko.short"
+    case languageDeShort = "language.de.short"
 
-    // Alerts
+    // Alerts & Errors
     case alertConfirm = "alert.confirm"
     case alertCancel = "alert.cancel"
     case alertOpenSystemSettings = "alert.open_system_settings"
     case alertScreenCaptureTitle = "alert.screen_capture.title"
     case alertScreenCaptureMessage = "alert.screen_capture.message"
-    case alertShortcutConflictTitle = "alert.shortcut_conflict.title"
-    case alertShortcutConflictMessage = "alert.shortcut_conflict.message"
     case alertTranslationFailedTitle = "alert.translation_failed.title"
     case alertTranslationFailedMessage = "alert.translation_failed.message"
+
+    case errorInvalidBaseURL = "error.invalid_base_url"
+    case errorHTTPStatusFormat = "error.http_status_format"
+    case errorEmptyResponse = "error.empty_response"
+    case errorInvalidJSON = "error.invalid_json"
 
     // Shortcut Key Names
     case keyControl = "key.control"
@@ -78,9 +160,19 @@ enum CopyKey: String, CaseIterable, Sendable {
     case keyCommand = "key.command"
     case keySpace = "key.space"
     case keyReturn = "key.return"
+    case keyKeypadEnter = "key.keypad_enter"
     case keyTab = "key.tab"
     case keyEscape = "key.escape"
     case keyDelete = "key.delete"
+    case keyForwardDelete = "key.forward_delete"
+    case keyLeft = "key.left"
+    case keyRight = "key.right"
+    case keyUp = "key.up"
+    case keyDown = "key.down"
+    case keyHome = "key.home"
+    case keyEnd = "key.end"
+    case keyPageUp = "key.page_up"
+    case keyPageDown = "key.page_down"
     case keyFallbackFormat = "key.fallback_format"
 
     // Formats
@@ -89,84 +181,8 @@ enum CopyKey: String, CaseIterable, Sendable {
     case formatLanguagePair = "format.language_pair"
     case formatPixelDimensions = "format.pixel_dimensions"
     case formatSenseLine = "format.sense_line"
-
-    // Prototype Preview Data
-    case previewDefaultWordQuery = "preview.default_word_query"
-    case previewDefaultForeignInput = "preview.default_foreign_input"
-    case previewDefaultNativeInput = "preview.default_native_input"
-
-    case previewWordEphemeralHeadword = "preview.word.ephemeral.headword"
-    case previewWordEphemeralPhonetic = "preview.word.ephemeral.phonetic"
-    case previewWordEphemeralPosAdj = "preview.word.ephemeral.pos_adj"
-    case previewWordEphemeralMeaningAdj = "preview.word.ephemeral.meaning_adj"
-    case previewWordEphemeralPosNoun = "preview.word.ephemeral.pos_noun"
-    case previewWordEphemeralMeaningNoun = "preview.word.ephemeral.meaning_noun"
-    case previewWordEphemeralExampleEn = "preview.word.ephemeral.example_en"
-    case previewWordEphemeralExampleZh = "preview.word.ephemeral.example_zh"
-
-    case previewWordLueurHeadword = "preview.word.lueur.headword"
-    case previewWordLueurPhonetic = "preview.word.lueur.phonetic"
-    case previewWordLueurPosNounF = "preview.word.lueur.pos_noun_f"
-    case previewWordLueurMeaningNounF = "preview.word.lueur.meaning_noun_f"
-    case previewWordLueurPosFig = "preview.word.lueur.pos_fig"
-    case previewWordLueurMeaningFig = "preview.word.lueur.meaning_fig"
-    case previewWordLueurExampleFr = "preview.word.lueur.example_fr"
-    case previewWordLueurExampleZh = "preview.word.lueur.example_zh"
-
-    case previewWordSerendipityHeadword = "preview.word.serendipity.headword"
-    case previewWordSerendipityPhonetic = "preview.word.serendipity.phonetic"
-    case previewWordSerendipityMeaning = "preview.word.serendipity.meaning"
-    case previewWordSerendipityExampleEn = "preview.word.serendipity.example_en"
-    case previewWordSerendipityExampleZh = "preview.word.serendipity.example_zh"
-
-    case previewWordPrototypePhonetic = "preview.word.prototype.phonetic"
-    case previewWordPrototypePosAI = "preview.word.prototype.pos_ai"
-    case previewWordPrototypePosCtx = "preview.word.prototype.pos_ctx"
-    case previewWordPrototypeCtxMeaning = "preview.word.prototype.ctx_meaning"
-    case previewWordPrototypeExampleZh = "preview.word.prototype.example_zh"
-    case previewWordPrototypeDynamicMeaning = "preview.word.prototype.dynamic_meaning"
-    case previewWordPrototypeDynamicExampleEn = "preview.word.prototype.dynamic_example_en"
-
-    case previewForeignDefaultTrigger = "preview.foreign.default_trigger"
-    case previewForeignDefaultTranslation = "preview.foreign.default_translation"
-    case previewForeignNote1Term = "preview.foreign.note1.term"
-    case previewForeignNote1Explanation = "preview.foreign.note1.explanation"
-    case previewForeignNote2Term = "preview.foreign.note2.term"
-    case previewForeignNote2Explanation = "preview.foreign.note2.explanation"
-    case previewForeignDynamicNoteTerm = "preview.foreign.dynamic_note.term"
-    case previewForeignDynamicNoteExplanation = "preview.foreign.dynamic_note.explanation"
-    case previewForeignDynamicTranslation = "preview.foreign.dynamic_translation"
-
-    case previewNativeDefaultTrigger = "preview.native.default_trigger"
-    case previewNativeNaturalPrimary = "preview.native.natural.primary"
-    case previewNativeNaturalAlt1 = "preview.native.natural.alt1"
-    case previewNativeNaturalAlt2 = "preview.native.natural.alt2"
-    case previewNativeCasualPrimary = "preview.native.casual.primary"
-    case previewNativeCasualAlt1 = "preview.native.casual.alt1"
-    case previewNativeCasualAlt2 = "preview.native.casual.alt2"
-    case previewNativeFormalPrimary = "preview.native.formal.primary"
-    case previewNativeFormalAlt1 = "preview.native.formal.alt1"
-    case previewNativeFormalAlt2 = "preview.native.formal.alt2"
-    case previewNativeConcisePrimary = "preview.native.concise.primary"
-    case previewNativeConciseAlt1 = "preview.native.concise.alt1"
-    case previewNativeConciseAlt2 = "preview.native.concise.alt2"
-
-    case previewNativeDynamicNaturalPrimary = "preview.native.dynamic.natural.primary"
-    case previewNativeDynamicNaturalAlt1 = "preview.native.dynamic.natural.alt1"
-    case previewNativeDynamicNaturalAlt2 = "preview.native.dynamic.natural.alt2"
-    case previewNativeDynamicCasualPrimary = "preview.native.dynamic.casual.primary"
-    case previewNativeDynamicCasualAlt1 = "preview.native.dynamic.casual.alt1"
-    case previewNativeDynamicFormalPrimary = "preview.native.dynamic.formal.primary"
-    case previewNativeDynamicFormalAlt1 = "preview.native.dynamic.formal.alt1"
-    case previewNativeDynamicConcisePrimary = "preview.native.dynamic.concise.primary"
-    case previewNativeDynamicConciseAlt1 = "preview.native.dynamic.concise.alt1"
-
-    case previewImageDetectedSource = "preview.image.detected_source"
-    case previewImageTranslation = "preview.image.translation"
-    case previewImageBlock1Original = "preview.image.block1.original"
-    case previewImageBlock1Translated = "preview.image.block1.translated"
-    case previewImageBlock2Original = "preview.image.block2.original"
-    case previewImageBlock2Translated = "preview.image.block2.translated"
+    case formatEllipsis = "format.ellipsis"
+    case formatVersionBuild = "format.version_build"
 }
 
 enum Copy {

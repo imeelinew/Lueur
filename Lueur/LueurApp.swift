@@ -7,7 +7,7 @@ struct LueurApp: App {
 
     var body: some Scene {
         Settings {
-            SettingsView(state: appDelegate.state)
+            EmptyView()
         }
     }
 }
@@ -16,19 +16,22 @@ struct LueurApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let state = LueurState()
     lazy var controller = NotchPanelController(state: state)
-    private let hotKeyManager = HotKeyManager()
+    lazy var settingsWindowController = SettingsWindowController(state: state)
 
     private var statusItem: NSStatusItem?
     private var contextMenu: NSMenu?
-    private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        state.appearance.apply()
+
+        state.onOpenSettings = { [weak self] tab in
+            self?.openSettings(tab: tab)
+        }
 
         setupStatusItem()
-        registerHotKey(state.hotKeyCombo)
-        state.onHotKeyChanged = { [weak self] combo in
-            self?.registerHotKey(combo)
+        GlobalHotkeyManager.shared.start(shortcut: AppShortcutSlot.togglePanel.shortcut) { [weak self] in
+            self?.controller.toggle()
         }
 
         // Present droplets once on launch so the user immediately sees the notch emergence style
@@ -56,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let settingsItem = NSMenuItem(
             title: Copy.text(.menubarSettings),
-            action: #selector(openSettings),
+            action: #selector(handleOpenSettingsMenuItem),
             keyEquivalent: ","
         )
         settingsItem.target = self
@@ -99,30 +102,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem?.menu = nil
     }
 
-    @objc private func openSettings() {
+    @objc private func handleOpenSettingsMenuItem() {
+        openSettings(tab: nil)
+    }
+
+    func openSettings(tab: SettingsTab? = nil) {
         controller.dismiss()
-
-        if settingsWindow == nil {
-            let hostingController = NSHostingController(rootView: SettingsView(state: state))
-            let window = NSWindow(contentViewController: hostingController)
-            window.title = Copy.text(.appName)
-            window.styleMask = [.titled, .closable]
-            window.isReleasedWhenClosed = false
-            window.center()
-            self.settingsWindow = window
-        }
-
-        NSApp.activate(ignoringOtherApps: true)
-        settingsWindow?.makeKeyAndOrderFront(nil)
+        settingsWindowController.show(tab: tab)
     }
 
     @objc private func quitApp() {
         NSApp.terminate(nil)
-    }
-
-    private func registerHotKey(_ combo: HotKeyCombo) {
-        hotKeyManager.register(combo: combo) { [weak self] in
-            self?.controller.toggle()
-        }
     }
 }
