@@ -31,7 +31,7 @@ enum CopyKey: String, CaseIterable, Sendable {
     case modeActionBack = "mode.action.back"
     case modeActionPin = "mode.action.pin"
     case modeActionUnpin = "mode.action.unpin"
-    case modeActionSwapDirection = "mode.action.swap_direction"
+    case modeActionTargetLanguage = "mode.action.target_language"
     case modeActionClear = "mode.action.clear"
     case modeActionCopy = "mode.action.copy"
     case modeActionRecapture = "mode.action.recapture"
@@ -138,9 +138,7 @@ enum CopyKey: String, CaseIterable, Sendable {
     case keyFallbackFormat = "key.fallback_format"
 
     // Formats
-    case formatMiddleDot = "format.middle_dot"
     case formatSenseSeparator = "format.sense_separator"
-    case formatPixelDimensions = "format.pixel_dimensions"
     case formatSenseLine = "format.sense_line"
     case formatEllipsis = "format.ellipsis"
     case formatVersionBuild = "format.version_build"

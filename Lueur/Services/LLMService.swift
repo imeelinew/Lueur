@@ -96,14 +96,12 @@ final class LLMService: Sendable {
 
     func lookupWord(
         query: String,
-        sourceLang: LueurLanguage,
         targetLang: LueurLanguage,
         config: LLMConfiguration
     ) async throws -> WordResult {
         guard config.isConfigured else { throw LLMServiceError.notConfigured }
         let systemPrompt = prompts["word_lookup"] ?? Copy.empty
         let payload = [
-            "source_lang": sourceLang.llmCode,
             "target_lang": targetLang.llmCode,
             "query": query,
         ]
@@ -129,7 +127,6 @@ final class LLMService: Sendable {
 
     func translateText(
         text: String,
-        sourceLang: LueurLanguage,
         targetLang: LueurLanguage,
         isToForeign: Bool,
         tone: ExpressionTone,
@@ -139,7 +136,6 @@ final class LLMService: Sendable {
         let promptKey = isToForeign ? "translate_to_foreign" : "translate_to_native"
         let systemPrompt = prompts[promptKey] ?? Copy.empty
         var payload: [String: String] = [
-            "source_lang": sourceLang.llmCode,
             "target_lang": targetLang.llmCode,
             "text": text,
         ]
@@ -185,14 +181,7 @@ final class LLMService: Sendable {
         )
         let raw = try await executeRequest(config: config, body: requestBody, allowReasoningFallback: false)
         let dto = try decodeJSON(ImageResponseDTO.self, from: raw)
-        let blocks = (dto.blocks ?? []).map {
-            ImageTranslationBlock(original: $0.original, translated: $0.translated)
-        }
-        return ImageTranslationResult(
-            detectedSource: dto.detectedSource ?? targetLang.shortLabel,
-            translation: dto.translation,
-            blocks: blocks
-        )
+        return ImageTranslationResult(translation: dto.translation)
     }
 
     // MARK: - HTTP Transport
@@ -565,17 +554,5 @@ private struct TranslateResponseDTO: Decodable {
 }
 
 private struct ImageResponseDTO: Decodable {
-    let detectedSource: String?
     let translation: String
-    let blocks: [BlockDTO]?
-
-    struct BlockDTO: Decodable {
-        let original: String
-        let translated: String
-    }
-
-    enum CodingKeys: String, CodingKey {
-        case translation, blocks
-        case detectedSource = "detected_source"
-    }
 }

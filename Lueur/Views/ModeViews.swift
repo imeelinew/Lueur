@@ -1,47 +1,48 @@
 import AppKit
 import SwiftUI
 
-// MARK: - Shared Interactive Language Direction Button (Used in Mode 1 & Mode 2)
+// MARK: - Shared Target Language Picker (Unified Across Word, Translate, and Image)
 
-struct LanguageDirectionButton: View {
-    let source: LueurLanguage
-    let target: LueurLanguage
-    let accentTint: Color
-    let onSwap: () -> Void
-    let onPickForeign: ((LueurLanguage) -> Void)?
+struct TargetLanguagePicker: View {
+    let selected: LueurLanguage
+    let options: [LueurLanguage]
+    let onSelect: (LueurLanguage) -> Void
 
     @State private var isHovered = false
-    @State private var flipTurns = 0
 
     var body: some View {
-        Button {
-            withAnimation(.spring(response: 0.30, dampingFraction: 0.78)) {
-                flipTurns += 1
+        Menu {
+            ForEach(options) { lang in
+                Button {
+                    onSelect(lang)
+                } label: {
+                    if lang == selected {
+                        Label(lang.displayName, systemImage: "checkmark")
+                    } else {
+                        Text(lang.displayName)
+                    }
+                }
             }
-            onSwap()
         } label: {
-            HStack(spacing: 6) {
-                Text(source.shortLabel)
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.primary.opacity(isHovered ? 0.95 : 0.76))
-                    .contentTransition(.numericText())
-
-                Image(systemName: isHovered ? "arrow.left.arrow.right" : "arrow.right")
+            HStack(spacing: 5) {
+                Image(systemName: "arrow.right")
                     .font(.system(size: 9.5, weight: .bold))
-                    .foregroundStyle(isHovered ? accentTint : .secondary)
-                    .rotationEffect(.degrees(Double(flipTurns) * 180))
-                    .frame(width: 12)
+                    .foregroundStyle(.secondary)
 
-                Text(target.shortLabel)
+                Text(selected.displayName)
                     .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.primary.opacity(isHovered ? 0.95 : 0.76))
+                    .foregroundStyle(.primary.opacity(isHovered ? 0.96 : 0.80))
                     .contentTransition(.numericText())
+
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8.5, weight: .bold))
+                    .foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(
                 Capsule(style: .continuous)
-                    .fill(.primary.opacity(isHovered ? 0.11 : 0.065))
+                    .fill(.primary.opacity(isHovered ? 0.105 : 0.06))
             )
             .overlay(
                 Capsule(style: .continuous)
@@ -49,31 +50,16 @@ struct LanguageDirectionButton: View {
             )
             .contentShape(Capsule())
         }
-        .buttonStyle(DirectionPillPressStyle())
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
         .onHover { hovering in
             withAnimation(.easeOut(duration: 0.14)) {
                 isHovered = hovering
             }
         }
-        .contextMenu {
-            if let onPickForeign {
-                ForEach(LueurLanguage.foreignChoices) { lang in
-                    Button(lang.displayName) {
-                        onPickForeign(lang)
-                    }
-                }
-            }
-        }
-        .help(Text(Copy.text(.modeActionSwapDirection)))
-        .accessibilityLabel(Text(Copy.text(.modeActionSwapDirection)))
-    }
-}
-
-private struct DirectionPillPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.94 : 1.0)
-            .animation(.spring(response: 0.20, dampingFraction: 0.78), value: configuration.isPressed)
+        .help(Text(Copy.text(.modeActionTargetLanguage)))
+        .accessibilityLabel(Text(Copy.text(.modeActionTargetLanguage)))
     }
 }
 
@@ -86,14 +72,12 @@ struct WordModeView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // Top anchor row: interactive direction switcher + trailing utilities
+            // Top anchor row: unified target language picker + trailing utilities
             HStack(spacing: 8) {
-                LanguageDirectionButton(
-                    source: state.wordSourceLanguage,
-                    target: state.wordTargetLanguage,
-                    accentTint: LueurMode.word.accentTint,
-                    onSwap: { state.swapWordDirection() },
-                    onPickForeign: { state.foreignLanguage = $0 }
+                TargetLanguagePicker(
+                    selected: state.wordTargetLanguage,
+                    options: state.orderedTargetLanguages,
+                    onSelect: { state.setWordTarget($0) }
                 )
 
                 Spacer()
@@ -248,7 +232,7 @@ struct WordModeView: View {
     }
 }
 
-// MARK: - Mode 2: Unified Bidirectional Translation Card
+// MARK: - Mode 2: Unified Translation Card
 
 struct TranslateModeView: View {
     @Bindable var state: LueurState
@@ -262,14 +246,12 @@ struct TranslateModeView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // Top anchor row: interactive direction button (exact same position as WordModeView)
+            // Top anchor row: identical target language picker baseline
             HStack(spacing: 8) {
-                LanguageDirectionButton(
-                    source: state.translateSourceLanguage,
-                    target: state.translateTargetLanguage,
-                    accentTint: LueurMode.translate.accentTint,
-                    onSwap: { state.swapTranslateDirection() },
-                    onPickForeign: { state.foreignLanguage = $0 }
+                TargetLanguagePicker(
+                    selected: state.translateTargetLanguage,
+                    options: state.orderedTargetLanguages,
+                    onSelect: { state.setTranslateTarget($0) }
                 )
 
                 Spacer()
@@ -307,8 +289,8 @@ struct TranslateModeView: View {
                 }
                 .frame(minHeight: 24)
 
-            // Tone selector (revealed only when translating native -> foreign)
-            if state.isTranslateReversed {
+            // Tone selector (revealed only when translating into a foreign language)
+            if state.isTranslateToForeign {
                 toneSelectorBar
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
@@ -398,7 +380,7 @@ struct TranslateModeView: View {
                 }
             }
 
-            // Idiom / nuance micro-notes (foreign -> native)
+            // Idiom / nuance micro-notes (when translating to native)
             if !result.notes.isEmpty {
                 VStack(alignment: .leading, spacing: 7) {
                     ForEach(result.notes) { note in
@@ -416,7 +398,7 @@ struct TranslateModeView: View {
                 .padding(.top, 2)
             }
 
-            // Click-to-copy alternative expressions (native -> foreign)
+            // Click-to-copy alternative expressions (when translating to foreign)
             if !result.alternatives.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(result.alternatives, id: \.self) { alt in
@@ -482,9 +464,49 @@ struct ImageModeView: View {
     @Bindable var state: LueurState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
+            // Top anchor row: identical target language picker baseline
+            HStack(spacing: 8) {
+                TargetLanguagePicker(
+                    selected: state.imageTargetLanguage,
+                    options: state.orderedTargetLanguages,
+                    onSelect: { state.setImageTarget($0) }
+                )
+
+                Spacer()
+
+                if state.isImageLoading {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+
+                if state.capturedImage != nil {
+                    Button {
+                        state.onRequestCapture?()
+                    } label: {
+                        Image(systemName: "viewfinder")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.primary.opacity(0.82))
+                            .frame(width: 28, height: 28)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .glassEffect(.clear.interactive(), in: Circle())
+                    .help(Text(Copy.text(.modeActionRecapture)))
+                    .accessibilityLabel(Text(Copy.text(.modeActionRecapture)))
+                }
+            }
+
             if let nsImage = state.capturedImage {
-                capturedHeader(nsImage: nsImage)
+                Image(nsImage: nsImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 120, height: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(.primary.opacity(0.14), lineWidth: 0.75)
+                    )
 
                 if state.isImageLoading && state.imageResult == nil {
                     HairlineDivider()
@@ -498,7 +520,23 @@ struct ImageModeView: View {
                         onRetry: { state.submitImageTranslation() }
                     )
                 } else if let result = state.imageResult {
-                    imageResultSection(result)
+                    HairlineDivider()
+
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(result.translation)
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(.primary)
+                            .lineSpacing(5)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Spacer(minLength: 4)
+
+                        CopyIconButton {
+                            state.copy(result.translation)
+                        }
+                    }
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
             } else {
                 readyToCaptureEmptyState
@@ -506,91 +544,6 @@ struct ImageModeView: View {
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 20)
-    }
-
-    private func capturedHeader(nsImage: NSImage) -> some View {
-        HStack(spacing: 12) {
-            Image(nsImage: nsImage)
-                .resizable()
-                .scaledToFill()
-                .frame(width: 112, height: 64)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(.primary.opacity(0.14), lineWidth: 0.75)
-                )
-
-            VStack(alignment: .leading, spacing: 5) {
-                if let detected = state.imageResult?.detectedSource, !detected.isEmpty {
-                    Text(detected)
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(.primary.opacity(0.07)))
-                }
-
-                if state.capturePixelSize.width > 0 {
-                    Text(
-                        Copy.format(
-                            .formatPixelDimensions,
-                            Int(state.capturePixelSize.width),
-                            Int(state.capturePixelSize.height)
-                        )
-                    )
-                    .font(.system(size: 11.5, design: .monospaced))
-                    .foregroundStyle(.tertiary)
-                }
-            }
-
-            Spacer()
-
-            if state.isImageLoading {
-                ProgressView()
-                    .controlSize(.small)
-            }
-
-            Button {
-                state.onRequestCapture?()
-            } label: {
-                Image(systemName: "viewfinder")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(.primary.opacity(0.85))
-                    .frame(width: 34, height: 34)
-            }
-            .buttonStyle(.plain)
-            .glassEffect(.clear.interactive(), in: Circle())
-            .help(Text(Copy.text(.modeActionRecapture)))
-        }
-    }
-
-    @ViewBuilder
-    private func imageResultSection(_ result: ImageTranslationResult) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HairlineDivider()
-
-            HStack(alignment: .top, spacing: 10) {
-                Text(result.translation)
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(.primary)
-                    .lineSpacing(5)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Spacer(minLength: 4)
-
-                CopyIconButton {
-                    state.copy(result.translation)
-                }
-            }
-
-            if !result.blocks.isEmpty {
-                FlowChipsRow(blocks: result.blocks) { translated in
-                    state.copy(translated)
-                }
-            }
-        }
-        .transition(.opacity.combined(with: .move(edge: .bottom)))
     }
 
     private var readyToCaptureEmptyState: some View {
@@ -616,38 +569,7 @@ struct ImageModeView: View {
             .buttonStyle(.plain)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
-    }
-}
-
-private struct FlowChipsRow: View {
-    let blocks: [ImageTranslationBlock]
-    let onCopy: (String) -> Void
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 7) {
-                ForEach(blocks) { pair in
-                    Button {
-                        onCopy(pair.translated)
-                    } label: {
-                        HStack(spacing: 5) {
-                            Text(pair.original)
-                                .foregroundStyle(.secondary)
-                            Text(Copy.text(.formatMiddleDot))
-                                .foregroundStyle(.tertiary)
-                            Text(pair.translated)
-                                .foregroundStyle(.primary.opacity(0.88))
-                        }
-                        .font(.system(size: 11.5, weight: .medium))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Capsule().fill(.primary.opacity(0.06)))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
+        .padding(.vertical, 10)
     }
 }
 

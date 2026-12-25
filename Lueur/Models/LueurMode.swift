@@ -152,14 +152,6 @@ struct TranslateResult: Equatable, Sendable {
     let alternatives: [String]
 }
 
-struct ImageTranslationBlock: Identifiable, Equatable, Sendable {
-    let id = UUID()
-    let original: String
-    let translated: String
-}
-
 struct ImageTranslationResult: Equatable, Sendable {
-    let detectedSource: String
     let translation: String
-    let blocks: [ImageTranslationBlock]
 }

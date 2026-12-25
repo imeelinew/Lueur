@@ -159,7 +159,6 @@ final class NotchPanelController {
                let imageData = try? Data(contentsOf: tempURL),
                let image = NSImage(data: imageData) {
                 self.state.capturedImage = image
-                self.state.capturePixelSize = Self.pixelDimensions(of: image)
                 self.state.imageResult = nil
                 self.state.imageError = nil
                 self.state.lastExpandedMode = .image
@@ -224,16 +223,6 @@ final class NotchPanelController {
                 self.state.phase = targetPhase
             }
         }
-    }
-
-    private static func pixelDimensions(of image: NSImage) -> CGSize {
-        if let rep = image.representations.first(where: { $0.pixelsWide > 0 && $0.pixelsHigh > 0 }) {
-            return CGSize(width: rep.pixelsWide, height: rep.pixelsHigh)
-        }
-        if let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
-            return CGSize(width: cgImage.width, height: cgImage.height)
-        }
-        return CGSize(width: image.size.width.rounded(), height: image.size.height.rounded())
     }
 
     // MARK: - Panel Setup & Notch Geometry

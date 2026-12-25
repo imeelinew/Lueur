@@ -23,16 +23,18 @@ final class LueurState {
     var phase: Phase = .hidden
     /// Preserves the active workspace across dismiss/reopen so hiding the panel never discards user context.
     var lastExpandedMode: LueurMode? = nil
-    /// Keeps the outer Liquid Glass surface ID anchored to the originating droplet so dock->card morphs
-    /// directly out of the tapped droplet without tearing down glass when switching tabs inside expanded mode.
+    /// Anchors the outer Liquid Glass surface ID to the originating droplet for seamless dock->card morph.
     var morphOriginMode: LueurMode? = nil
     var hoveredMode: LueurMode? = nil
     var keyboardFocusedMode: LueurMode? = nil
     var isPinned: Bool = false
 
-    // Language & appearance preferences
+    // Default language & appearance preferences
     var nativeLanguage: LueurLanguage {
-        didSet { UserDefaults.standard.set(nativeLanguage.rawValue, forKey: Keys.nativeLanguage) }
+        didSet {
+            UserDefaults.standard.set(nativeLanguage.rawValue, forKey: Keys.nativeLanguage)
+            syncDefaultTargets(oldNative: oldValue)
+        }
     }
     var foreignLanguage: LueurLanguage {
         didSet { UserDefaults.standard.set(foreignLanguage.rawValue, forKey: Keys.foreignLanguage) }
@@ -57,23 +59,23 @@ final class LueurState {
     }
     var connectionTestState: ConnectionTestState = .idle
 
-    // Mode 1: Word Lookup
+    // Mode 1: Word Lookup (source language auto-detected by LLM; user only picks target language)
     var wordQuery: String = Copy.empty
-    var isWordReversed: Bool = false
+    var wordTargetLanguage: LueurLanguage
     var wordResult: WordResult? = nil
     var isWordLoading: Bool = false
     var wordError: String? = nil
 
-    // Mode 2: Bidirectional Translation
+    // Mode 2: Translation (source language auto-detected by LLM; user only picks target language)
     var translateInput: String = Copy.empty
-    var isTranslateReversed: Bool = false
+    var translateTargetLanguage: LueurLanguage
     var translateResult: TranslateResult? = nil
     var isTranslateLoading: Bool = false
     var translateError: String? = nil
 
-    // Mode 3: Image Capture & Translation
+    // Mode 3: Image Translation (source language auto-detected by LLM; user only picks target language)
     var capturedImage: NSImage? = nil
-    var capturePixelSize: CGSize = .zero
+    var imageTargetLanguage: LueurLanguage
     var imageResult: ImageTranslationResult? = nil
     var isImageLoading: Bool = false
     var imageError: String? = nil
@@ -111,10 +113,17 @@ final class LueurState {
 
     init() {
         let defaults = UserDefaults.standard
-        self.nativeLanguage = defaults.string(forKey: Keys.nativeLanguage)
+        let savedNative = defaults.string(forKey: Keys.nativeLanguage)
             .flatMap(LueurLanguage.init(rawValue:)) ?? .zhHans
-        self.foreignLanguage = defaults.string(forKey: Keys.foreignLanguage)
+        let savedForeign = defaults.string(forKey: Keys.foreignLanguage)
             .flatMap(LueurLanguage.init(rawValue:)) ?? .en
+
+        self.nativeLanguage = savedNative
+        self.foreignLanguage = savedForeign
+        self.wordTargetLanguage = savedNative
+        self.translateTargetLanguage = savedNative
+        self.imageTargetLanguage = savedNative
+
         self.appearance = defaults.string(forKey: Keys.appearance)
             .flatMap(AppAppearance.init(rawValue:)) ?? .system
         self.llmBaseURL = defaults.string(forKey: Keys.llmBaseURL) ?? Defaults.baseURL
@@ -146,20 +155,27 @@ final class LueurState {
         lastExpandedMode.map { .expanded($0) } ?? .dock
     }
 
-    var wordSourceLanguage: LueurLanguage {
-        isWordReversed ? nativeLanguage : foreignLanguage
+    /// True when translating into a non-native language (reveals tone selector).
+    var isTranslateToForeign: Bool {
+        translateTargetLanguage != nativeLanguage
     }
 
-    var wordTargetLanguage: LueurLanguage {
-        isWordReversed ? foreignLanguage : nativeLanguage
+    /// Places the user's native & default foreign language first for fast one-click selection.
+    var orderedTargetLanguages: [LueurLanguage] {
+        var result: [LueurLanguage] = [nativeLanguage]
+        if !result.contains(foreignLanguage) {
+            result.append(foreignLanguage)
+        }
+        for lang in LueurLanguage.allCases where !result.contains(lang) {
+            result.append(lang)
+        }
+        return result
     }
 
-    var translateSourceLanguage: LueurLanguage {
-        isTranslateReversed ? nativeLanguage : foreignLanguage
-    }
-
-    var translateTargetLanguage: LueurLanguage {
-        isTranslateReversed ? foreignLanguage : nativeLanguage
+    private func syncDefaultTargets(oldNative: LueurLanguage) {
+        if wordTargetLanguage == oldNative { wordTargetLanguage = nativeLanguage }
+        if translateTargetLanguage == oldNative { translateTargetLanguage = nativeLanguage }
+        if imageTargetLanguage == oldNative { imageTargetLanguage = nativeLanguage }
     }
 
     // MARK: - Navigation & Mode Selection
@@ -187,14 +203,10 @@ final class LueurState {
         if let current = activeMode {
             guard current != mode else { return }
             lastExpandedMode = mode
-            // Keep morphOriginMode unchanged so the outer Liquid Glass surface stays rock-steady
-            // while the inner horizontal deck glides in sync with the top sliding capsule.
             withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
                 phase = .expanded(mode)
             }
         } else {
-            // Expanding from the dock: anchor morphOriginMode to the exact clicked droplet so
-            // macOS Liquid Glass blooms directly out of that capsule.
             morphOriginMode = mode
             lastExpandedMode = mode
             withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
@@ -206,7 +218,6 @@ final class LueurState {
     }
 
     func returnToDock() {
-        // Morph smoothly back into whichever mode droplet the user is currently viewing.
         if let current = activeMode {
             morphOriginMode = current
         }
@@ -218,23 +229,35 @@ final class LueurState {
         }
     }
 
-    // MARK: - Direction Switching
+    // MARK: - Target Language Selection
 
-    func swapWordDirection() {
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-            isWordReversed.toggle()
+    func setWordTarget(_ language: LueurLanguage) {
+        guard language != wordTargetLanguage else { return }
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+            wordTargetLanguage = language
         }
         if !wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             submitWordLookup()
         }
     }
 
-    func swapTranslateDirection() {
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-            isTranslateReversed.toggle()
+    func setTranslateTarget(_ language: LueurLanguage) {
+        guard language != translateTargetLanguage else { return }
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+            translateTargetLanguage = language
         }
         if !translateInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             submitTranslation()
+        }
+    }
+
+    func setImageTarget(_ language: LueurLanguage) {
+        guard language != imageTargetLanguage else { return }
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+            imageTargetLanguage = language
+        }
+        if capturedImage != nil {
+            submitImageTranslation()
         }
     }
 
@@ -243,7 +266,7 @@ final class LueurState {
         withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
             selectedTone = tone
         }
-        if isTranslateReversed, !translateInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if isTranslateToForeign, !translateInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             submitTranslation()
         }
     }
@@ -261,7 +284,6 @@ final class LueurState {
         wordError = nil
         isWordLoading = true
 
-        let source = wordSourceLanguage
         let target = wordTargetLanguage
         let config = llmConfiguration
 
@@ -269,7 +291,6 @@ final class LueurState {
             do {
                 let result = try await LLMService.shared.lookupWord(
                     query: trimmed,
-                    sourceLang: source,
                     targetLang: target,
                     config: config
                 )
@@ -306,11 +327,10 @@ final class LueurState {
             return
         }
 
-        let source = translateSourceLanguage
         let target = translateTargetLanguage
-        let isToForeign = isTranslateReversed
+        let isToForeign = isTranslateToForeign
         let tone = selectedTone
-        let cacheKey = "\(source.rawValue)|\(target.rawValue)|\(isToForeign ? tone.rawValue : "read")|\(trimmed)"
+        let cacheKey = "\(target.rawValue)|\(isToForeign ? tone.rawValue : "read")|\(trimmed)"
 
         if let cached = translateCache[cacheKey] {
             translateTask?.cancel()
@@ -332,7 +352,6 @@ final class LueurState {
             do {
                 let result = try await LLMService.shared.translateText(
                     text: trimmed,
-                    sourceLang: source,
                     targetLang: target,
                     isToForeign: isToForeign,
                     tone: tone,
@@ -372,7 +391,7 @@ final class LueurState {
         imageError = nil
         isImageLoading = true
 
-        let target = nativeLanguage
+        let target = imageTargetLanguage
         let config = llmConfiguration
 
         imageTask = Task { [weak self] in

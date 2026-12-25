@@ -25,7 +25,7 @@
 "mode.action.back" = "返回";
 "mode.action.pin" = "置顶";
 "mode.action.unpin" = "取消置顶";
-"mode.action.swap_direction" = "互换语言";
+"mode.action.target_language" = "目标语言";
 "mode.action.clear" = "清空";
 "mode.action.copy" = "复制";
 "mode.action.recapture" = "重新截图";
@@ -132,9 +132,7 @@
 "key.fallback_format" = "按键 %d";
 
 /* Formats */
-"format.middle_dot" = "·";
 "format.sense_separator" = "；";
-"format.pixel_dimensions" = "%d × %d";
 "format.sense_line" = "%@ %@";
 "format.ellipsis" = "…";
 "format.version_build" = "%@ (%@)";
