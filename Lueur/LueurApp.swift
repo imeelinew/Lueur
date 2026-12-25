@@ -111,6 +111,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsWindowController.show(tab: tab)
     }
 
+    func applicationShouldHandleReopen(
+        _ sender: NSApplication, hasVisibleWindows flag: Bool
+    ) -> Bool {
+        if NSApp.activationPolicy() == .regular {
+            settingsWindowController.show()
+        } else {
+            controller.presentDock()
+        }
+        return true
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
     @objc private func quitApp() {
         NSApp.terminate(nil)
     }

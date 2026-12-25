@@ -60,6 +60,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             navigation.searchQuery = Copy.empty
         }
         guard let window else { return }
+        if NSApp.activationPolicy() != .regular {
+            NSApp.setActivationPolicy(.regular)
+        }
         clampWindowFrame(window)
         lockSidebar(in: window)
         window.title = navigation.selectedTab.title
@@ -70,6 +73,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             self?.lockSidebar(in: window)
             window.makeFirstResponder(nil)
         }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
     }
 
     private func makeWindow() {

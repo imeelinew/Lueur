@@ -4,64 +4,73 @@ struct ModelSettingsView: View {
     @Bindable var state: LueurState
     @State private var revealAPIKey = false
 
+    private let fieldWidth: CGFloat = 300
+
     var body: some View {
         PreferencesForm {
             Section(Copy.text(.settingsSectionEndpoint)) {
-                PreferencesRow(label: Copy.text(.settingsBaseURL)) {
-                    TextField(
-                        Copy.empty,
-                        text: $state.llmBaseURL,
-                        prompt: Text(Copy.text(.settingsBaseURLPlaceholder))
-                    )
-                    .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 12.5, design: .monospaced))
-                    .frame(width: 280)
-                }
-
-                PreferencesRow(label: Copy.text(.settingsAPIKey)) {
-                    HStack(spacing: 6) {
-                        Group {
-                            if revealAPIKey {
-                                TextField(
-                                    Copy.empty,
-                                    text: $state.llmAPIKey,
-                                    prompt: Text(Copy.text(.settingsAPIKeyPlaceholder))
-                                )
-                            } else {
-                                SecureField(
-                                    Copy.empty,
-                                    text: $state.llmAPIKey,
-                                    prompt: Text(Copy.text(.settingsAPIKeyPlaceholder))
-                                )
-                            }
-                        }
-                        .textFieldStyle(.roundedBorder)
+                inputRow(label: Copy.text(.settingsBaseURL)) {
+                    SettingsInputBox(width: fieldWidth) {
+                        TextField(
+                            Copy.empty,
+                            text: $state.llmBaseURL,
+                            prompt: Text(Copy.text(.settingsBaseURLPlaceholder))
+                        )
+                        .textFieldStyle(.plain)
+                        .multilineTextAlignment(.leading)
                         .font(.system(size: 12.5, design: .monospaced))
-                        .frame(width: 252)
-
-                        Button {
-                            revealAPIKey.toggle()
-                        } label: {
-                            Image(systemName: revealAPIKey ? "eye.slash" : "eye")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 22, height: 22)
-                        }
-                        .buttonStyle(.plain)
-                        .help(Text(Copy.text(revealAPIKey ? .settingsHideKey : .settingsShowKey)))
-                        .accessibilityLabel(Text(Copy.text(revealAPIKey ? .settingsHideKey : .settingsShowKey)))
                     }
                 }
 
-                PreferencesRow(label: Copy.text(.settingsModelName)) {
-                    TextField(
-                        Copy.empty,
-                        text: $state.llmModel,
-                        prompt: Text(Copy.text(.settingsModelNamePlaceholder))
-                    )
-                    .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 12.5, design: .monospaced))
-                    .frame(width: 280)
+                inputRow(label: Copy.text(.settingsAPIKey)) {
+                    SettingsInputBox(width: fieldWidth) {
+                        HStack(spacing: 6) {
+                            Group {
+                                if revealAPIKey {
+                                    TextField(
+                                        Copy.empty,
+                                        text: $state.llmAPIKey,
+                                        prompt: Text(Copy.text(.settingsAPIKeyPlaceholder))
+                                    )
+                                } else {
+                                    SecureField(
+                                        Copy.empty,
+                                        text: $state.llmAPIKey,
+                                        prompt: Text(Copy.text(.settingsAPIKeyPlaceholder))
+                                    )
+                                }
+                            }
+                            .textFieldStyle(.plain)
+                            .multilineTextAlignment(.leading)
+                            .font(.system(size: 12.5, design: .monospaced))
+
+                            Button {
+                                revealAPIKey.toggle()
+                            } label: {
+                                Image(systemName: revealAPIKey ? "eye.slash" : "eye")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 20, height: 20)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(Text(Copy.text(revealAPIKey ? .settingsHideKey : .settingsShowKey)))
+                            .accessibilityLabel(Text(Copy.text(revealAPIKey ? .settingsHideKey : .settingsShowKey)))
+                        }
+                    }
+                }
+
+                inputRow(label: Copy.text(.settingsModelName)) {
+                    SettingsInputBox(width: fieldWidth) {
+                        TextField(
+                            Copy.empty,
+                            text: $state.llmModel,
+                            prompt: Text(Copy.text(.settingsModelNamePlaceholder))
+                        )
+                        .textFieldStyle(.plain)
+                        .multilineTextAlignment(.leading)
+                        .font(.system(size: 12.5, design: .monospaced))
+                    }
                 }
             }
 
@@ -94,6 +103,17 @@ struct ModelSettingsView: View {
                     .disabled(state.connectionTestState == .testing)
                 }
             }
+        }
+    }
+
+    private func inputRow<Field: View>(
+        label: String,
+        @ViewBuilder field: () -> Field
+    ) -> some View {
+        HStack(alignment: .center, spacing: 14) {
+            SettingsRowTitle(title: label)
+            Spacer(minLength: 12)
+            field()
         }
     }
 
@@ -136,5 +156,40 @@ struct ModelSettingsView: View {
                     .lineLimit(2)
             }
         }
+    }
+}
+
+private struct SettingsInputBox<Content: View>: View {
+    let width: CGFloat
+    @ViewBuilder var content: Content
+
+    @Environment(\.colorScheme) private var colorScheme
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        content
+            .focused($isFocused)
+            .padding(.horizontal, 9)
+            .frame(width: width, height: 28, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(dark ? Color.white.opacity(0.07) : Color.white)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(
+                        isFocused
+                            ? Color.accentColor.opacity(0.85)
+                            : Color.primary.opacity(dark ? 0.16 : 0.14),
+                        lineWidth: isFocused ? 1.5 : 0.75
+                    )
+            )
+            .shadow(
+                color: isFocused ? Color.accentColor.opacity(0.18) : Color.black.opacity(dark ? 0 : 0.03),
+                radius: isFocused ? 3 : 0.5,
+                y: isFocused ? 0 : 0.5
+            )
+            .animation(.easeOut(duration: 0.14), value: isFocused)
     }
 }

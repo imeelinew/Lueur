@@ -27,6 +27,7 @@ enum LLMServiceError: LocalizedError, Sendable {
     case notConfigured
     case invalidBaseURL
     case httpStatus(Int, String?)
+    case providerError(String)
     case emptyResponse
     case invalidJSON
 
@@ -41,6 +42,8 @@ enum LLMServiceError: LocalizedError, Sendable {
                 return "\(Copy.format(.errorHTTPStatusFormat, code)) · \(detail)"
             }
             return Copy.format(.errorHTTPStatusFormat, code)
+        case .providerError(let detail):
+            return detail
         case .emptyResponse:
             return Copy.text(.errorEmptyResponse)
         case .invalidJSON:
@@ -82,7 +85,8 @@ final class LLMService: Sendable {
             config: config,
             systemPrompt: systemPrompt,
             userContent: "ping",
-            maxTokens: 8
+            maxTokens: 256,
+            allowReasoningFallback: true
         )
         let elapsed = ContinuousClock.now - started
         let ms = Int(elapsed.components.seconds * 1000)
@@ -108,7 +112,8 @@ final class LLMService: Sendable {
             config: config,
             systemPrompt: systemPrompt,
             userContent: userContent,
-            maxTokens: 512
+            maxTokens: nil,
+            allowReasoningFallback: false
         )
         let dto = try decodeJSON(WordResponseDTO.self, from: raw)
         let senses = dto.senses.map { WordSense(partOfSpeech: $0.pos, meaning: $0.meaning) }
@@ -145,7 +150,8 @@ final class LLMService: Sendable {
             config: config,
             systemPrompt: systemPrompt,
             userContent: encodeJSONPayload(payload),
-            maxTokens: 1024
+            maxTokens: nil,
+            allowReasoningFallback: false
         )
         let dto = try decodeJSON(TranslateResponseDTO.self, from: raw)
         let notes = (dto.notes ?? []).map { TranslationNote(term: $0.term, explanation: $0.explanation) }
@@ -171,13 +177,13 @@ final class LLMService: Sendable {
         let requestBody = VisionChatRequest(
             model: config.model.trimmingCharacters(in: .whitespacesAndNewlines),
             temperature: config.temperature,
-            maxTokens: 1024,
+            maxTokens: nil,
             messages: [
                 .text(role: "system", content: systemPrompt),
                 .multimodal(role: "user", text: instruction, imageURL: dataURL),
             ]
         )
-        let raw = try await executeRequest(config: config, body: requestBody)
+        let raw = try await executeRequest(config: config, body: requestBody, allowReasoningFallback: false)
         let dto = try decodeJSON(ImageResponseDTO.self, from: raw)
         let blocks = (dto.blocks ?? []).map {
             ImageTranslationBlock(original: $0.original, translated: $0.translated)
@@ -195,7 +201,8 @@ final class LLMService: Sendable {
         config: LLMConfiguration,
         systemPrompt: String,
         userContent: String,
-        maxTokens: Int
+        maxTokens: Int?,
+        allowReasoningFallback: Bool
     ) async throws -> String {
         let body = TextChatRequest(
             model: config.model.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -206,10 +213,18 @@ final class LLMService: Sendable {
                 TextMessage(role: "user", content: userContent),
             ]
         )
-        return try await executeRequest(config: config, body: body)
+        return try await executeRequest(
+            config: config,
+            body: body,
+            allowReasoningFallback: allowReasoningFallback
+        )
     }
 
-    private func executeRequest<Body: Encodable>(config: LLMConfiguration, body: Body) async throws -> String {
+    private func executeRequest<Body: Encodable>(
+        config: LLMConfiguration,
+        body: Body,
+        allowReasoningFallback: Bool
+    ) async throws -> String {
         let endpoint = try resolveEndpointURL(baseURL: config.baseURL)
         var request = URLRequest(url: endpoint)
         request.httpMethod = Self.postMethod
@@ -230,18 +245,31 @@ final class LLMService: Sendable {
             throw LLMServiceError.httpStatus(http.statusCode, detail)
         }
 
-        let decoded = try JSONDecoder().decode(ChatCompletionResponse.self, from: data)
-        guard let content = decoded.choices.first?.message.content?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-            !content.isEmpty
-        else {
-            throw LLMServiceError.emptyResponse
+        // Some OpenAI-compatible proxies return HTTP 200 with an error payload instead of choices.
+        if let providerError = extractAPIErrorMessage(from: data), !providerError.isEmpty {
+            throw LLMServiceError.providerError(providerError)
         }
-        return content
+
+        let decoded = try JSONDecoder().decode(ChatCompletionResponse.self, from: data)
+        if let message = decoded.choices.first?.message {
+            let content = message.resolvedText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !content.isEmpty {
+                return content
+            }
+            if allowReasoningFallback,
+               let reasoning = message.reasoningContent?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !reasoning.isEmpty
+            {
+                return reasoning
+            }
+        }
+        throw LLMServiceError.emptyResponse
     }
 
     private func resolveEndpointURL(baseURL: String) throws -> URL {
-        let trimmed = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = baseURL
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         guard !trimmed.isEmpty, var url = URL(string: trimmed),
               let scheme = url.scheme?.lowercased(),
               (scheme == "http" || scheme == "https"),
@@ -249,17 +277,20 @@ final class LLMService: Sendable {
         else {
             throw LLMServiceError.invalidBaseURL
         }
-        if !url.path.hasSuffix(Self.chatCompletionsPath) {
+        let normalizedPath = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if !normalizedPath.hasSuffix(Self.chatCompletionsPath) {
             url.appendPathComponent(Self.chatCompletionsPath)
         }
         return url
     }
 
     private func extractAPIErrorMessage(from data: Data) -> String? {
-        guard let envelope = try? JSONDecoder().decode(APIErrorEnvelope.self, from: data) else {
-            return nil
+        if let envelope = try? JSONDecoder().decode(APIErrorEnvelope.self, from: data),
+           let msg = envelope.resolvedMessage, !msg.isEmpty
+        {
+            return msg
         }
-        return envelope.error?.message
+        return nil
     }
 
     // MARK: - JSON & Resource Helpers
@@ -293,7 +324,6 @@ final class LLMService: Sendable {
         {
             return parsed
         }
-        // Fallback: slice the outermost JSON object if model emitted stray leading/trailing prose
         if let firstBrace = cleaned.firstIndex(of: "{"),
            let lastBrace = cleaned.lastIndex(of: "}"),
            firstBrace <= lastBrace
@@ -338,7 +368,7 @@ final class LLMService: Sendable {
 private struct TextChatRequest: Encodable {
     let model: String
     let temperature: Double
-    let maxTokens: Int
+    let maxTokens: Int?
     let messages: [TextMessage]
 
     enum CodingKeys: String, CodingKey {
@@ -355,7 +385,7 @@ private struct TextMessage: Encodable {
 private struct VisionChatRequest: Encodable {
     let model: String
     let temperature: Double
-    let maxTokens: Int
+    let maxTokens: Int?
     let messages: [VisionMessage]
 
     enum CodingKeys: String, CodingKey {
@@ -423,15 +453,82 @@ private struct ChatCompletionResponse: Decodable {
     }
 
     struct Message: Decodable {
-        let content: String?
+        let content: MessageContent?
+        let reasoningContent: String?
+
+        var resolvedText: String {
+            content?.text ?? Copy.empty
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case content
+            case reasoningContent = "reasoning_content"
+        }
+    }
+
+    enum MessageContent: Decodable {
+        case text(String)
+        case parts([Part])
+
+        struct Part: Decodable {
+            let text: String?
+        }
+
+        var text: String {
+            switch self {
+            case .text(let s): return s
+            case .parts(let items): return items.compactMap(\.text).joined()
+            }
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let str = try? container.decode(String.self) {
+                self = .text(str)
+            } else if let arr = try? container.decode([Part].self) {
+                self = .parts(arr)
+            } else {
+                self = .text(Copy.empty)
+            }
+        }
     }
 }
 
 private struct APIErrorEnvelope: Decodable {
-    let error: Detail?
+    let error: ErrorPayload?
+    let message: String?
+    let detail: String?
 
-    struct Detail: Decodable {
-        let message: String?
+    var resolvedMessage: String? {
+        if let msg = error?.message, !msg.isEmpty { return msg }
+        if let msg = message, !msg.isEmpty { return msg }
+        if let msg = detail, !msg.isEmpty { return msg }
+        return nil
+    }
+
+    enum ErrorPayload: Decodable {
+        case object(String?)
+        case string(String)
+
+        var message: String? {
+            switch self {
+            case .object(let s): return s
+            case .string(let s): return s
+            }
+        }
+
+        private enum Keys: String, CodingKey { case message }
+
+        init(from decoder: Decoder) throws {
+            if let single = try? decoder.singleValueContainer(),
+               let str = try? single.decode(String.self)
+            {
+                self = .string(str)
+                return
+            }
+            let keyed = try decoder.container(keyedBy: Keys.self)
+            self = .object(try keyed.decodeIfPresent(String.self, forKey: .message))
+        }
     }
 }
 
