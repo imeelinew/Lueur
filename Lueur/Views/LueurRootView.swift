@@ -1,6 +1,17 @@
 import AppKit
 import SwiftUI
 
+private enum DockMetrics {
+    static let diameter: CGFloat = 46
+    static let spacing: CGFloat = 12
+
+    static func restingCenterX(for mode: LueurMode) -> CGFloat {
+        let modes = LueurMode.allCases
+        let index = modes.firstIndex(of: mode) ?? 0
+        return (CGFloat(index) - CGFloat(modes.count - 1) / 2) * (diameter + spacing)
+    }
+}
+
 struct LueurRootView: View {
     @Bindable var state: LueurState
     let topAnchorInset: CGFloat
@@ -41,7 +52,10 @@ struct LueurRootView: View {
                 VStack(spacing: 10) {
                     if let mode = displayedMode {
                         workspaceBar(for: mode)
-                            .transition(reduceMotion ? .opacity : .offset(y: 17).combined(with: .opacity))
+                            .transition(.asymmetric(
+                                insertion: reduceMotion ? .opacity : .offset(y: 17).combined(with: .opacity),
+                                removal: .opacity.animation(.easeOut(duration: 0.08))
+                            ))
                         workspaceCard(for: mode)
                     }
                 }
@@ -51,7 +65,10 @@ struct LueurRootView: View {
                     GlassEffectContainer(spacing: 8) {
                         dropletDock
                     }
-                    .transition(.opacity)
+                    .transition(.asymmetric(
+                        insertion: .opacity.animation(.easeOut(duration: 0.10).delay(reduceMotion ? 0 : 0.09)),
+                        removal: .opacity
+                    ))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .top)
@@ -83,7 +100,7 @@ struct LueurRootView: View {
     // MARK: - Four Liquid Glass Droplets (Word, Translate, Image, Live Caption)
 
     private var dropletDock: some View {
-        HStack(spacing: state.phase == .dock ? 12 : -14) {
+        HStack(spacing: state.phase == .dock ? DockMetrics.spacing : -14) {
             ForEach(LueurMode.allCases) { mode in
                 let isFocused = state.focusedDockMode == mode
                 DropletButton(
@@ -180,7 +197,8 @@ struct LueurRootView: View {
         let reveal = CardReveal(
             cardWidth: cardWidth,
             cardHeight: cardHeight,
-            sourceWidth: source?.width ?? 46,
+            sourceWidth: source?.width ?? DockMetrics.diameter,
+            returnX: DockMetrics.restingCenterX(for: activeMode),
             offsetX: (source?.midX ?? dockWidth / 2) - dockWidth / 2,
             offsetY: (source?.minY ?? 12) - 46
         )
@@ -253,32 +271,45 @@ private struct CardReveal: Transition {
     let cardWidth: CGFloat
     let cardHeight: CGFloat?
     let sourceWidth: CGFloat
+    let returnX: CGFloat
     let offsetX: CGFloat
     let offsetY: CGFloat
 
     func body(content: Content, phase: TransitionPhase) -> some View {
-        content.modifier(Surface(progress: phase.isIdentity ? 1 : 0, reveal: self))
+        // Hover and keyboard focus widen the source. Returning always clears focus.
+        let returning = phase == .didDisappear
+        content
+            .opacity(returning ? 0 : 1)
+            .animation(.linear(duration: 0.035), value: returning)
+            .modifier(Surface(phaseValue: CGFloat(phase.value), reveal: self))
     }
 
     private struct Surface: ViewModifier, Animatable {
-        nonisolated var progress: CGFloat
+        // Animate direction with distance. A separate Bool can stay frozen at
+        // its identity value while SwiftUI renders the outgoing view.
+        nonisolated var phaseValue: CGFloat
         let reveal: CardReveal
 
         nonisolated var animatableData: CGFloat {
-            get { progress }
-            set { progress = newValue }
+            get { phaseValue }
+            set { phaseValue = newValue }
         }
 
         func body(content: Content) -> some View {
-            let remaining = 1 - progress
-            RevealLayout(progress: progress, sourceWidth: reveal.sourceWidth) {
+            let returning = phaseValue > 0
+            let remaining = min(1, abs(phaseValue))
+            let progress = 1 - remaining
+            let width = returning ? DockMetrics.diameter : reveal.sourceWidth
+            let x = returning ? reveal.returnX : reveal.offsetX
+            RevealLayout(progress: progress, sourceWidth: width) {
                 content
             }
             .clipShape(.rect(cornerRadius: 26))
             .glassEffect(.regular, in: .rect(cornerRadius: 26))
             // Keep the top edge fixed even when SwiftUI centers the outgoing view.
             .frame(width: reveal.cardWidth, height: reveal.cardHeight, alignment: .top)
-            .offset(x: remaining * reveal.offsetX, y: remaining * reveal.offsetY)
+            .offset(x: remaining * x, y: remaining * reveal.offsetY)
+
         }
     }
 }
@@ -290,7 +321,7 @@ private struct RevealLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let size = subviews[0].sizeThatFits(proposal)
         return CGSize(width: sourceWidth + (size.width - sourceWidth) * progress,
-                      height: 46 + (size.height - 46) * progress)
+                      height: DockMetrics.diameter + (size.height - DockMetrics.diameter) * progress)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -508,7 +539,7 @@ private struct DropletButton: View {
                     .accessibilityHidden(!isFocused)
             }
             .padding(.horizontal, isFocused ? 16 : 0)
-            .frame(minWidth: 46, minHeight: 46, maxHeight: 46)
+            .frame(minWidth: DockMetrics.diameter, minHeight: DockMetrics.diameter, maxHeight: DockMetrics.diameter)
             .clipShape(Capsule())
             .contentShape(Capsule())
         }
