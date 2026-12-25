@@ -163,6 +163,7 @@ final class NotchPanelController {
                 self.state.imageResult = nil
                 self.state.imageError = nil
                 self.state.lastExpandedMode = .image
+                self.state.morphOriginMode = .image
 
                 self.restorePanelAfterCapture(on: screen, targetPhase: .expanded(.image))
                 self.state.submitImageTranslation()
@@ -445,11 +446,6 @@ final class NotchPanelController {
         case .expanded:
             if event.keyCode == 53 { // Esc returns to dock
                 state.returnToDock()
-                return true
-            }
-            // Local shortcut to swap language direction
-            if let swapBinding = AppShortcutSlot.swapDirection.shortcut, swapBinding.matches(event: event) {
-                state.swapActiveDirection()
                 return true
             }
             // Cmd + 1..3 switches workspace tabs seamlessly while typing

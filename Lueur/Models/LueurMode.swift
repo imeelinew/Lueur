@@ -40,7 +40,7 @@ enum LueurMode: String, CaseIterable, Identifiable, Hashable, Sendable {
     }
 }
 
-// MARK: - Language & Generation Options
+// MARK: - Languages & Tone
 
 enum LueurLanguage: String, CaseIterable, Identifiable, Hashable, Sendable {
     case zhHans = "zh-Hans"
@@ -68,17 +68,8 @@ enum LueurLanguage: String, CaseIterable, Identifiable, Hashable, Sendable {
         }
     }
 
-    var shortLabel: String {
-        switch self {
-        case .zhHans: Copy.text(.languageZhHansShort)
-        case .zhHant: Copy.text(.languageZhHantShort)
-        case .ja: Copy.text(.languageJaShort)
-        case .en: Copy.text(.languageEnShort)
-        case .fr: Copy.text(.languageFrShort)
-        case .ko: Copy.text(.languageKoShort)
-        case .de: Copy.text(.languageDeShort)
-        }
-    }
+    /// Uses each language's native endonym (e.g. 简体中文 / English / 日本語).
+    var shortLabel: String { displayName }
 
     var llmCode: String { rawValue }
 }
@@ -97,30 +88,6 @@ enum ExpressionTone: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .casual: Copy.text(.toneCasual)
         case .formal: Copy.text(.toneFormal)
         case .concise: Copy.text(.toneConcise)
-        }
-    }
-}
-
-enum TemperaturePreset: String, CaseIterable, Identifiable, Hashable, Sendable {
-    case precise
-    case balanced
-    case creative
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .precise: Copy.text(.tempPrecise)
-        case .balanced: Copy.text(.tempBalanced)
-        case .creative: Copy.text(.tempCreative)
-        }
-    }
-
-    var value: Double {
-        switch self {
-        case .precise: 0.2
-        case .balanced: 0.5
-        case .creative: 0.8
         }
     }
 }

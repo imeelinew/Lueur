@@ -28,24 +28,6 @@ struct GeneralSettingsView: View {
                     .fixedSize()
                 }
             }
-
-            Section(Copy.text(.settingsSectionHabits)) {
-                SettingsToggleRow(
-                    title: Copy.text(.settingsAutoPrefillSelection),
-                    isOn: $state.autoPrefillSelection
-                )
-
-                PreferencesRow(
-                    label: Copy.text(.settingsDefaultTone),
-                    description: Copy.text(.settingsDefaultToneDescription)
-                ) {
-                    LiquidGlassSegmentedPicker(
-                        options: ExpressionTone.allCases,
-                        selection: $state.selectedTone,
-                        title: { $0.label }
-                    )
-                }
-            }
         }
     }
 }

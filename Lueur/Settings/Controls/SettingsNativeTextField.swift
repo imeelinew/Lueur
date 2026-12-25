@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Native AppKit single-line text / secure field immune to SwiftUI grouped Form
-/// alignment and vertical-centering overrides.
+/// Modern macOS Tahoe-styled AppKit text / secure input field matching `ShortcutRecorderControl`'s
+/// continuous rounded container, subtle surface fill, crisp hover state, and accent focus border.
 struct SettingsNativeTextField: NSViewRepresentable {
     @Binding var text: String
     var accessibilityTitle: String = Copy.empty
@@ -36,11 +36,7 @@ struct SettingsNativeTextField: NSViewRepresentable {
         nsView: NativeTextFieldContainerView,
         context: Context
     ) -> CGSize? {
-        let intrinsic = nsView.intrinsicContentSize
-        return CGSize(
-            width: proposal.width ?? max(220, intrinsic.width),
-            height: max(24, intrinsic.height)
-        )
+        CGSize(width: proposal.width ?? 300, height: 28)
     }
 
     @MainActor
@@ -49,6 +45,20 @@ struct SettingsNativeTextField: NSViewRepresentable {
 
         init(_ parent: SettingsNativeTextField) {
             self.parent = parent
+        }
+
+        func controlTextDidBeginEditing(_ obj: Notification) {
+            guard let field = obj.object as? NSTextField,
+                  let container = field.superview as? NativeTextFieldContainerView
+            else { return }
+            container.setFocused(true)
+        }
+
+        func controlTextDidEndEditing(_ obj: Notification) {
+            guard let field = obj.object as? NSTextField,
+                  let container = field.superview as? NativeTextFieldContainerView
+            else { return }
+            container.setFocused(false)
         }
 
         func controlTextDidChange(_ obj: Notification) {
@@ -70,11 +80,15 @@ final class NativeTextFieldContainerView: NSView {
     private let plainField = NSTextField()
     private let secureField = NSSecureTextField()
     private var toggleButton: NonFocusingButton?
+    private var trackingArea: NSTrackingArea?
+
     private let accessibilityTitle: String
     private let allowsSecureToggle: Bool
     private let showTooltip: String
     private let hideTooltip: String
     private var isSecure: Bool
+    private var isHovered = false
+    private var isFocused = false
 
     init(
         accessibilityTitle: String,
@@ -87,9 +101,10 @@ final class NativeTextFieldContainerView: NSView {
         self.showTooltip = showTooltip
         self.hideTooltip = hideTooltip
         self.isSecure = allowsSecureToggle
-        super.init(frame: .zero)
-        clipsToBounds = false
+        super.init(frame: NSRect(x: 0, y: 0, width: 300, height: 28))
+        wantsLayer = true
         setupFields()
+        updateContainerStyle()
     }
 
     @available(*, unavailable)
@@ -100,19 +115,61 @@ final class NativeTextFieldContainerView: NSView {
     }
 
     override var intrinsicContentSize: NSSize {
-        let fieldHeight = max(plainField.intrinsicContentSize.height, secureField.intrinsicContentSize.height)
-        return NSSize(width: NSView.noIntrinsicMetric, height: max(24, fieldHeight))
+        NSSize(width: NSView.noIntrinsicMetric, height: 28)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea { removeTrackingArea(trackingArea) }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isHovered = true
+        updateContainerStyle()
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isHovered = false
+        updateContainerStyle()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        // Clicking anywhere inside the rounded container focuses the active field cleanly
+        let local = convert(event.locationInWindow, from: nil)
+        if let button = toggleButton, button.frame.insetBy(dx: -4, dy: -4).contains(local) {
+            toggleSecureMode()
+            return
+        }
+        window?.makeFirstResponder(activeField)
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateContainerStyle()
+    }
+
+    func setFocused(_ focused: Bool) {
+        guard isFocused != focused else { return }
+        isFocused = focused
+        updateContainerStyle()
     }
 
     private func configure(_ field: NSTextField) {
-        field.isBezeled = true
-        field.isBordered = true
-        field.bezelStyle = .roundedBezel
-        field.drawsBackground = true
-        field.focusRingType = .default
-        field.controlSize = .regular
+        field.isBezeled = false
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
         field.alignment = .left
         field.font = .monospacedSystemFont(ofSize: 12.5, weight: .regular)
+        field.textColor = .labelColor
         field.placeholderString = nil
         field.usesSingleLineMode = true
         field.lineBreakMode = .byClipping
@@ -147,22 +204,22 @@ final class NativeTextFieldContainerView: NSView {
             self.toggleButton = button
 
             NSLayoutConstraint.activate([
-                button.trailingAnchor.constraint(equalTo: trailingAnchor),
+                button.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
                 button.centerYAnchor.constraint(equalTo: centerYAnchor),
-                button.widthAnchor.constraint(equalToConstant: 22),
-                button.heightAnchor.constraint(equalToConstant: 22),
+                button.widthAnchor.constraint(equalToConstant: 20),
+                button.heightAnchor.constraint(equalToConstant: 20),
             ])
             trailingAnchorTarget = button.leadingAnchor
-            trailingOffset = -6
+            trailingOffset = -4
             updateToggleIcon()
         } else {
             trailingAnchorTarget = trailingAnchor
-            trailingOffset = 0
+            trailingOffset = -10
         }
 
         for field in [plainField, secureField] {
             NSLayoutConstraint.activate([
-                field.leadingAnchor.constraint(equalTo: leadingAnchor),
+                field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
                 field.trailingAnchor.constraint(equalTo: trailingAnchorTarget, constant: trailingOffset),
                 field.centerYAnchor.constraint(equalTo: centerYAnchor),
             ])
@@ -209,6 +266,7 @@ final class NativeTextFieldContainerView: NSView {
             if let savedRange {
                 newField.currentEditor()?.selectedRange = savedRange
             }
+            setFocused(true)
         }
     }
 
@@ -220,5 +278,35 @@ final class NativeTextFieldContainerView: NSView {
             .withSymbolConfiguration(.init(pointSize: 11.5, weight: .medium))
         button.toolTip = tooltip
         button.setAccessibilityLabel(tooltip)
+    }
+
+    private func updateContainerStyle() {
+        guard let layer else { return }
+        let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.cornerRadius = 8
+        layer.cornerCurve = .continuous
+
+        if isFocused {
+            layer.backgroundColor = (isDark ? NSColor.white : NSColor.white)
+                .withAlphaComponent(isDark ? 0.11 : 0.96).cgColor
+            layer.borderColor = NSColor.controlAccentColor.withAlphaComponent(0.85).cgColor
+            layer.borderWidth = 1.5
+        } else {
+            let fillColor: NSColor
+            if isDark {
+                fillColor = NSColor.white.withAlphaComponent(isHovered ? 0.11 : 0.075)
+            } else {
+                fillColor = NSColor.black.withAlphaComponent(isHovered ? 0.055 : 0.038)
+            }
+            layer.backgroundColor = fillColor.cgColor
+            layer.borderColor = (isDark ? NSColor.white : NSColor.black)
+                .withAlphaComponent(isDark ? (isHovered ? 0.16 : 0.11) : (isHovered ? 0.13 : 0.085))
+                .cgColor
+            layer.borderWidth = 0.5
+        }
+        CATransaction.commit()
     }
 }

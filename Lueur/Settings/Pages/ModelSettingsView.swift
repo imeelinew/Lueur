@@ -46,16 +46,6 @@ struct ModelSettingsView: View {
                     .disabled(state.connectionTestState == .testing)
                 }
             }
-
-            Section(Copy.text(.settingsSectionOutput)) {
-                PreferencesRow(label: Copy.text(.settingsTemperature)) {
-                    LiquidGlassSegmentedPicker(
-                        options: TemperaturePreset.allCases,
-                        selection: $state.temperaturePreset,
-                        title: { $0.label }
-                    )
-                }
-            }
         }
     }
 

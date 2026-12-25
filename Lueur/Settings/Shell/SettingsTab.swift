@@ -63,9 +63,6 @@ enum SettingsTab: Int, CaseIterable, Hashable, Identifiable, Sendable {
                 Copy.text(.settingsSectionLanguage),
                 Copy.text(.settingsNativeLanguage),
                 Copy.text(.settingsDefaultForeignLanguage),
-                Copy.text(.settingsSectionHabits),
-                Copy.text(.settingsAutoPrefillSelection),
-                Copy.text(.settingsDefaultTone),
             ]
         case .appearance:
             return [
@@ -81,15 +78,11 @@ enum SettingsTab: Int, CaseIterable, Hashable, Identifiable, Sendable {
                 Copy.text(.settingsAPIKey),
                 Copy.text(.settingsModelName),
                 Copy.text(.settingsTestConnection),
-                Copy.text(.settingsSectionOutput),
-                Copy.text(.settingsTemperature),
             ]
         case .shortcuts:
             return [
                 Copy.text(.settingsSectionGlobalShortcut),
                 Copy.text(.settingsGlobalShortcut),
-                Copy.text(.settingsSectionLocalShortcut),
-                Copy.text(.settingsSwapDirectionShortcut),
             ]
         case .about:
             return [

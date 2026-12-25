@@ -9,13 +9,6 @@ struct ShortcutsSettingsView: View {
                     shortcut: .togglePanel
                 )
             }
-
-            Section(Copy.text(.settingsSectionLocalShortcut)) {
-                ShortcutSettingRow(
-                    label: Copy.text(.settingsSwapDirectionShortcut),
-                    shortcut: .swapDirection
-                )
-            }
         }
     }
 }

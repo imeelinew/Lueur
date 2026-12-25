@@ -23,31 +23,26 @@ final class LueurState {
     var phase: Phase = .hidden
     /// Preserves the active workspace across dismiss/reopen so hiding the panel never discards user context.
     var lastExpandedMode: LueurMode? = nil
+    /// Keeps the outer Liquid Glass surface ID anchored to the originating droplet so dock->card morphs
+    /// directly out of the tapped droplet without tearing down glass when switching tabs inside expanded mode.
+    var morphOriginMode: LueurMode? = nil
     var hoveredMode: LueurMode? = nil
     var keyboardFocusedMode: LueurMode? = nil
     var isPinned: Bool = false
 
-    /// +1 when moving right across workspace tabs, -1 when moving left.
-    var transitionDirection: Int = 1
-
-    // Language preferences
+    // Language & appearance preferences
     var nativeLanguage: LueurLanguage {
         didSet { UserDefaults.standard.set(nativeLanguage.rawValue, forKey: Keys.nativeLanguage) }
     }
     var foreignLanguage: LueurLanguage {
         didSet { UserDefaults.standard.set(foreignLanguage.rawValue, forKey: Keys.foreignLanguage) }
     }
-    var selectedTone: ExpressionTone {
-        didSet { UserDefaults.standard.set(selectedTone.rawValue, forKey: Keys.selectedTone) }
-    }
+    var selectedTone: ExpressionTone = .natural
     var appearance: AppAppearance {
         didSet {
             UserDefaults.standard.set(appearance.rawValue, forKey: Keys.appearance)
             appearance.apply()
         }
-    }
-    var autoPrefillSelection: Bool {
-        didSet { UserDefaults.standard.set(autoPrefillSelection, forKey: Keys.autoPrefillSelection) }
     }
 
     // OpenAI-Compatible LLM Configuration
@@ -59,9 +54,6 @@ final class LueurState {
     }
     var llmModel: String {
         didSet { UserDefaults.standard.set(llmModel, forKey: Keys.llmModel) }
-    }
-    var temperaturePreset: TemperaturePreset {
-        didSet { UserDefaults.standard.set(temperaturePreset.rawValue, forKey: Keys.temperaturePreset) }
     }
     var connectionTestState: ConnectionTestState = .idle
 
@@ -105,18 +97,16 @@ final class LueurState {
     private enum Keys {
         static let nativeLanguage = "Lueur.NativeLanguage"
         static let foreignLanguage = "Lueur.ForeignLanguage"
-        static let selectedTone = "Lueur.SelectedTone"
         static let appearance = "Lueur.Appearance"
-        static let autoPrefillSelection = "Lueur.AutoPrefillSelection"
         static let llmBaseURL = "Lueur.LLMBaseURL"
         static let llmAPIKey = "Lueur.LLMAPIKey"
         static let llmModel = "Lueur.LLMModel"
-        static let temperaturePreset = "Lueur.TemperaturePreset"
     }
 
     private enum Defaults {
         static let baseURL = "https://api.openai.com/v1"
         static let model = "gpt-4o-mini"
+        static let temperature: Double = 0.35
     }
 
     init() {
@@ -125,16 +115,11 @@ final class LueurState {
             .flatMap(LueurLanguage.init(rawValue:)) ?? .zhHans
         self.foreignLanguage = defaults.string(forKey: Keys.foreignLanguage)
             .flatMap(LueurLanguage.init(rawValue:)) ?? .en
-        self.selectedTone = defaults.string(forKey: Keys.selectedTone)
-            .flatMap(ExpressionTone.init(rawValue:)) ?? .natural
         self.appearance = defaults.string(forKey: Keys.appearance)
             .flatMap(AppAppearance.init(rawValue:)) ?? .system
-        self.autoPrefillSelection = defaults.object(forKey: Keys.autoPrefillSelection) as? Bool ?? true
         self.llmBaseURL = defaults.string(forKey: Keys.llmBaseURL) ?? Defaults.baseURL
         self.llmAPIKey = defaults.string(forKey: Keys.llmAPIKey) ?? Copy.empty
         self.llmModel = defaults.string(forKey: Keys.llmModel) ?? Defaults.model
-        self.temperaturePreset = defaults.string(forKey: Keys.temperaturePreset)
-            .flatMap(TemperaturePreset.init(rawValue:)) ?? .balanced
     }
 
     var llmConfiguration: LLMConfiguration {
@@ -142,7 +127,7 @@ final class LueurState {
             baseURL: llmBaseURL,
             apiKey: llmAPIKey,
             model: llmModel,
-            temperature: temperaturePreset.value
+            temperature: Defaults.temperature
         )
     }
 
@@ -201,15 +186,18 @@ final class LueurState {
 
         if let current = activeMode {
             guard current != mode else { return }
-            transitionDirection = mode.workspaceIndex >= current.workspaceIndex ? 1 : -1
             lastExpandedMode = mode
+            // Keep morphOriginMode unchanged so the outer Liquid Glass surface stays rock-steady
+            // while the inner horizontal deck glides in sync with the top sliding capsule.
             withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
                 phase = .expanded(mode)
             }
         } else {
-            transitionDirection = 1
+            // Expanding from the dock: anchor morphOriginMode to the exact clicked droplet so
+            // macOS Liquid Glass blooms directly out of that capsule.
+            morphOriginMode = mode
             lastExpandedMode = mode
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
                 hoveredMode = nil
                 keyboardFocusedMode = nil
                 phase = .expanded(mode)
@@ -218,26 +206,19 @@ final class LueurState {
     }
 
     func returnToDock() {
+        // Morph smoothly back into whichever mode droplet the user is currently viewing.
+        if let current = activeMode {
+            morphOriginMode = current
+        }
         lastExpandedMode = nil
         isPinned = false
         onTogglePin?(false)
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
             phase = .dock
         }
     }
 
     // MARK: - Direction Switching
-
-    func swapActiveDirection() {
-        switch activeMode {
-        case .word:
-            swapWordDirection()
-        case .translate:
-            swapTranslateDirection()
-        default:
-            break
-        }
-    }
 
     func swapWordDirection() {
         withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {

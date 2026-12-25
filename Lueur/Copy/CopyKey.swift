@@ -48,11 +48,6 @@ enum CopyKey: String, CaseIterable, Sendable {
     case toneFormal = "tone.formal"
     case toneConcise = "tone.concise"
 
-    // Temperature Presets
-    case tempPrecise = "temp.precise"
-    case tempBalanced = "temp.balanced"
-    case tempCreative = "temp.creative"
-
     // Appearance
     case appearanceSystem = "appearance.system"
     case appearanceLight = "appearance.light"
@@ -76,23 +71,17 @@ enum CopyKey: String, CaseIterable, Sendable {
 
     // Settings General
     case settingsSectionLanguage = "settings.section.language"
-    case settingsSectionHabits = "settings.section.habits"
     case settingsNativeLanguage = "settings.native_language"
     case settingsDefaultForeignLanguage = "settings.default_foreign_language"
-    case settingsAutoPrefillSelection = "settings.auto_prefill_selection"
-    case settingsDefaultTone = "settings.default_tone"
-    case settingsDefaultToneDescription = "settings.default_tone.description"
 
     // Settings Appearance
     case settingsSectionColorScheme = "settings.section.color_scheme"
 
     // Settings Model
     case settingsSectionEndpoint = "settings.section.endpoint"
-    case settingsSectionOutput = "settings.section.output"
     case settingsBaseURL = "settings.base_url"
     case settingsAPIKey = "settings.api_key"
     case settingsModelName = "settings.model_name"
-    case settingsTemperature = "settings.temperature"
     case settingsTestConnection = "settings.test_connection"
     case settingsTestingConnection = "settings.testing_connection"
     case settingsConnectionSuccessFormat = "settings.connection_success_format"
@@ -101,9 +90,7 @@ enum CopyKey: String, CaseIterable, Sendable {
 
     // Settings Shortcuts
     case settingsSectionGlobalShortcut = "settings.section.global_shortcut"
-    case settingsSectionLocalShortcut = "settings.section.local_shortcut"
     case settingsGlobalShortcut = "settings.global_shortcut"
-    case settingsSwapDirectionShortcut = "settings.swap_direction_shortcut"
     case settingsPressShortcut = "settings.press_shortcut"
     case settingsRecordShortcut = "settings.record_shortcut"
     case settingsClearShortcut = "settings.clear_shortcut"
@@ -113,7 +100,7 @@ enum CopyKey: String, CaseIterable, Sendable {
     case settingsVersionFormat = "settings.version_format"
     case settingsAboutTagline = "settings.about.tagline"
 
-    // Languages
+    // Languages (Native Endonyms)
     case languageZhHansName = "language.zh_hans.name"
     case languageZhHantName = "language.zh_hant.name"
     case languageJaName = "language.ja.name"
@@ -121,14 +108,6 @@ enum CopyKey: String, CaseIterable, Sendable {
     case languageFrName = "language.fr.name"
     case languageKoName = "language.ko.name"
     case languageDeName = "language.de.name"
-
-    case languageZhHansShort = "language.zh_hans.short"
-    case languageZhHantShort = "language.zh_hant.short"
-    case languageJaShort = "language.ja.short"
-    case languageEnShort = "language.en.short"
-    case languageFrShort = "language.fr.short"
-    case languageKoShort = "language.ko.short"
-    case languageDeShort = "language.de.short"
 
     // Errors
     case errorInvalidBaseURL = "error.invalid_base_url"

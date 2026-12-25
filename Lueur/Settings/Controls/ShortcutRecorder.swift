@@ -272,7 +272,6 @@ final class GlobalHotkeyManager {
 
 enum AppShortcutSlot: String, CaseIterable, Identifiable, Sendable {
     case togglePanel
-    case swapDirection
 
     var id: String { rawValue }
     var isGlobal: Bool { self == .togglePanel }
@@ -293,7 +292,6 @@ enum AppShortcutSlot: String, CaseIterable, Identifiable, Sendable {
     var defaultShortcut: AppShortcut? {
         switch self {
         case .togglePanel: AppShortcut(keyCode: kVK_Space, modifiers: [.option])
-        case .swapDirection: AppShortcut(keyCode: kVK_ANSI_S, modifiers: [.command, .shift])
         }
     }
 

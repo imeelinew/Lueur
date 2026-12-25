@@ -36,10 +36,8 @@ struct LueurRootView: View {
                 VStack(spacing: 12) {
                     if let mode = displayedMode {
                         expandedWorkspace(for: mode)
-                            .transition(.opacity.combined(with: .offset(y: -10)))
                     } else {
                         dropletDock
-                            .transition(.opacity)
                     }
                 }
                 .padding(.top, topAnchorInset)
@@ -102,6 +100,7 @@ struct LueurRootView: View {
     private func expandedWorkspace(for activeMode: LueurMode) -> some View {
         let activeIndex = activeMode.workspaceIndex
         let deckSpring = Animation.spring(response: 0.30, dampingFraction: 0.86)
+        let surfaceMorphID = (state.morphOriginMode ?? activeMode).id
 
         return VStack(spacing: 10) {
             // Symmetrical Top Command Triad: [ Back ]  [ Sliding Mode Pill ]  [ Pin ]
@@ -137,8 +136,10 @@ struct LueurRootView: View {
                 }
             }
             .gesture(tearOffDragGesture)
+            .transition(.opacity.combined(with: .scale(scale: 0.90, anchor: .top)))
 
-            // Stable Liquid Glass Card Shell — cards slide horizontally in exact lockstep with the top capsule
+            // Liquid Glass Card Shell — blooms directly from the tapped droplet via shared glassEffectID,
+            // then stays rock-steady while cards glide horizontally in exact lockstep with the top capsule.
             ZStack(alignment: .topLeading) {
                 ForEach(LueurMode.workspaceModes) { mode in
                     let delta = CGFloat(mode.workspaceIndex - activeIndex)
@@ -167,7 +168,7 @@ struct LueurRootView: View {
             )
             .clipped()
             .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .glassEffectID("lueur-workspace-surface", in: glassNS)
+            .glassEffectID(surfaceMorphID, in: glassNS)
             .animation(deckSpring, value: activeIndex)
             .animation(deckSpring, value: cardHeights[activeMode])
             .overlay(alignment: .bottom) {
