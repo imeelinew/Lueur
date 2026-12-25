@@ -11,6 +11,7 @@ struct LueurRootView: View {
     @State private var cardHeights: [LueurMode: CGFloat] = [:]
 
     private let cardWidth: CGFloat = 456
+    private let maxCardHeight: CGFloat = 520
 
     private var isVisible: Bool {
         state.phase == .dock || state.activeMode != nil
@@ -163,7 +164,7 @@ struct LueurRootView: View {
             }
             .frame(
                 width: cardWidth,
-                height: cardHeights[activeMode],
+                height: cardHeights[activeMode].map { min($0, maxCardHeight) },
                 alignment: .topLeading
             )
             .clipped()
@@ -177,7 +178,7 @@ struct LueurRootView: View {
                         Image(systemName: "checkmark")
                             .font(.system(size: 10, weight: .bold))
                         Text(Copy.text(.feedbackCopied))
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.system(size: 11))
                     }
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 11)
@@ -303,7 +304,7 @@ private struct WorkspaceModeBar: View {
         return HStack(spacing: 6) {
             ModeGlyph(mode: mode, size: 13.5, isActive: isSelected || isHovered)
             Text(mode.label)
-                .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
+                .font(.system(size: 12.5))
                 .foregroundStyle(.primary.opacity(labelOpacity))
                 .lineLimit(1)
         }
@@ -421,7 +422,7 @@ private struct DropletButton: View {
                 ModeGlyph(mode: mode, size: 16, isActive: isFocused)
 
                 Text(mode.label)
-                    .font(.system(size: 13.5, weight: .medium))
+                    .font(.system(size: 13.5))
                     .foregroundStyle(.primary)
                     .fixedSize()
                     .opacity(isFocused ? 1 : 0)

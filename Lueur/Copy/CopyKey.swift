@@ -42,12 +42,6 @@ enum CopyKey: String, CaseIterable, Sendable {
     case modeErrorConfigureModel = "mode.error.configure_model"
     case modeErrorRetry = "mode.error.retry"
 
-    // Expression Tones
-    case toneNatural = "tone.natural"
-    case toneCasual = "tone.casual"
-    case toneFormal = "tone.formal"
-    case toneConcise = "tone.concise"
-
     // Appearance
     case appearanceSystem = "appearance.system"
     case appearanceLight = "appearance.light"

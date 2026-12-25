@@ -36,12 +36,6 @@
 "mode.error.configure_model" = "前往设置";
 "mode.error.retry" = "重试";
 
-/* Expression Tones */
-"tone.natural" = "自然";
-"tone.casual" = "口语";
-"tone.formal" = "正式";
-"tone.concise" = "简洁";
-
 /* Appearance */
 "appearance.system" = "跟随系统";
 "appearance.light" = "浅色";

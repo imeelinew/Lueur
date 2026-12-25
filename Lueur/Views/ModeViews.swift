@@ -30,7 +30,7 @@ struct TargetLanguagePicker: View {
                     .foregroundStyle(.secondary)
 
                 Text(selected.displayName)
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    .font(.system(size: 12))
                     .foregroundStyle(.primary.opacity(isHovered ? 0.96 : 0.80))
                     .contentTransition(.numericText())
 
@@ -178,45 +178,49 @@ struct WordModeView: View {
 
             HairlineDivider()
 
-            // Aligned Part-of-Speech Senses (constant vertical scan axis)
-            if !result.senses.isEmpty {
-                VStack(alignment: .leading, spacing: 9) {
-                    ForEach(result.senses) { sense in
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text(sense.partOfSpeech)
-                                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 38, alignment: .trailing)
+            BoundedResultScrollView(maxHeight: 330) {
+                VStack(alignment: .leading, spacing: 14) {
+                    // Aligned Part-of-Speech Senses (constant vertical scan axis)
+                    if !result.senses.isEmpty {
+                        VStack(alignment: .leading, spacing: 9) {
+                            ForEach(result.senses) { sense in
+                                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                    Text(sense.partOfSpeech)
+                                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 38, alignment: .trailing)
 
-                            Text(sense.meaning)
-                                .font(.system(size: 15, weight: .medium))
-                                .foregroundStyle(.primary)
-                                .lineSpacing(3)
-                                .textSelection(.enabled)
-                                .fixedSize(horizontal: false, vertical: true)
+                                    Text(sense.meaning)
+                                        .font(.system(size: 15, weight: .medium))
+                                        .foregroundStyle(.primary)
+                                        .lineSpacing(3)
+                                        .textSelection(.enabled)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
                         }
                     }
-                }
-            }
 
-            // Contextual bilingual example
-            if !result.exampleSource.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    highlightedSentence(result.exampleSource, token: result.highlightToken)
-                        .font(.system(size: 13.5, weight: .regular))
-                        .foregroundStyle(.primary.opacity(0.86))
-                        .lineSpacing(3)
-                        .textSelection(.enabled)
+                    // Contextual bilingual example
+                    if !result.exampleSource.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            highlightedSentence(result.exampleSource, token: result.highlightToken)
+                                .font(.system(size: 13.5, weight: .regular))
+                                .foregroundStyle(.primary.opacity(0.86))
+                                .lineSpacing(3)
+                                .textSelection(.enabled)
 
-                    if !result.exampleTarget.isEmpty {
-                        Text(result.exampleTarget)
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(.secondary)
-                            .lineSpacing(2)
-                            .textSelection(.enabled)
+                            if !result.exampleTarget.isEmpty {
+                                Text(result.exampleTarget)
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(.secondary)
+                                    .lineSpacing(2)
+                                    .textSelection(.enabled)
+                            }
+                        }
+                        .padding(.top, 2)
                     }
                 }
-                .padding(.top, 2)
             }
         }
         .transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -238,7 +242,6 @@ struct TranslateModeView: View {
     @Bindable var state: LueurState
     let isActive: Bool
     @FocusState private var isFocused: Bool
-    @Namespace private var toneNS
 
     private var hasResult: Bool {
         state.translateResult != nil
@@ -289,12 +292,6 @@ struct TranslateModeView: View {
                 }
                 .frame(minHeight: 24)
 
-            // Tone selector (revealed only when translating into a foreign language)
-            if state.isTranslateToForeign {
-                toneSelectorBar
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-
             // Result / loading / error section
             if state.isTranslateLoading && state.translateResult == nil {
                 HairlineDivider()
@@ -330,131 +327,30 @@ struct TranslateModeView: View {
         }
     }
 
-    private var toneSelectorBar: some View {
-        HStack(spacing: 2) {
-            ForEach(ExpressionTone.allCases) { tone in
-                let active = state.selectedTone == tone
-                Button {
-                    state.selectTone(tone)
-                } label: {
-                    Text(tone.label)
-                        .font(.system(size: 11.5, weight: active ? .semibold : .medium))
-                        .foregroundStyle(active ? .primary : .secondary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4.5)
-                        .background {
-                            if active {
-                                Capsule(style: .continuous)
-                                    .fill(.primary.opacity(0.11))
-                                    .matchedGeometryEffect(id: "lueur-tone-pill", in: toneNS)
-                            }
-                        }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(2.5)
-        .background(Capsule(style: .continuous).fill(.primary.opacity(0.05)))
-        .animation(.spring(response: 0.26, dampingFraction: 0.86), value: state.selectedTone)
-    }
-
     @ViewBuilder
     private func translateResultSection(_ result: TranslateResult) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let isLong = result.translation.count > 160 || result.translation.contains("\n")
+
+        VStack(alignment: .leading, spacing: 10) {
             HairlineDivider()
 
-            // Hero translation output
-            HStack(alignment: .top, spacing: 12) {
-                Text(result.translation)
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(.primary)
-                    .lineSpacing(5)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Spacer(minLength: 4)
+            HStack(alignment: .top, spacing: 8) {
+                BoundedResultScrollView(maxHeight: 320) {
+                    Text(result.translation)
+                        .font(.system(size: isLong ? 14 : 17, weight: isLong ? .regular : .medium))
+                        .foregroundStyle(.primary)
+                        .lineSpacing(isLong ? 5.5 : 5)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.trailing, 4)
+                }
 
                 CopyIconButton {
                     state.copy(result.translation)
                 }
             }
-
-            // Idiom / nuance micro-notes (when translating to native)
-            if !result.notes.isEmpty {
-                VStack(alignment: .leading, spacing: 7) {
-                    ForEach(result.notes) { note in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(note.term)
-                                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                                .foregroundStyle(.primary.opacity(0.80))
-                            Text(note.explanation)
-                                .font(.system(size: 12))
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-                .padding(.top, 2)
-            }
-
-            // Click-to-copy alternative expressions (when translating to foreign)
-            if !result.alternatives.isEmpty {
-                VStack(alignment: .leading, spacing: 5) {
-                    ForEach(result.alternatives, id: \.self) { alt in
-                        AlternativeRow(text: alt) {
-                            state.copy(alt)
-                        }
-                    }
-                }
-            }
         }
         .transition(.opacity.combined(with: .move(edge: .bottom)))
-    }
-}
-
-private struct AlternativeRow: View {
-    let text: String
-    let onTap: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: onTap) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Circle()
-                    .fill(.tertiary)
-                    .frame(width: 4, height: 4)
-                    .offset(y: -2)
-
-                Text(text)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(isHovered ? .primary : .secondary)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Spacer(minLength: 4)
-
-                if isHovered {
-                    Image(systemName: "doc.on.doc")
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.secondary)
-                        .transition(.opacity)
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(.primary.opacity(isHovered ? 0.06 : 0))
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.14)) {
-                isHovered = hovering
-            }
-        }
     }
 }
 
@@ -520,17 +416,20 @@ struct ImageModeView: View {
                         onRetry: { state.submitImageTranslation() }
                     )
                 } else if let result = state.imageResult {
+                    let isLong = result.translation.count > 160 || result.translation.contains("\n")
+
                     HairlineDivider()
 
-                    HStack(alignment: .top, spacing: 10) {
-                        Text(result.translation)
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(.primary)
-                            .lineSpacing(5)
-                            .textSelection(.enabled)
-                            .fixedSize(horizontal: false, vertical: true)
-
-                        Spacer(minLength: 4)
+                    HStack(alignment: .top, spacing: 8) {
+                        BoundedResultScrollView(maxHeight: 330) {
+                            Text(result.translation)
+                                .font(.system(size: isLong ? 14 : 16, weight: isLong ? .regular : .medium))
+                                .foregroundStyle(.primary)
+                                .lineSpacing(isLong ? 5.5 : 5)
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.trailing, 4)
+                        }
 
                         CopyIconButton {
                             state.copy(result.translation)
@@ -560,7 +459,7 @@ struct ImageModeView: View {
                 state.onRequestCapture?()
             } label: {
                 Text(Copy.text(.modeActionStartCapture))
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(.system(size: 12.5))
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6.5)
@@ -692,7 +591,7 @@ private struct InlineErrorView: View {
                 }
             } label: {
                 Text(Copy.text(isNotConfigured ? .modeErrorConfigureModel : .modeErrorRetry))
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 12))
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4.5)
@@ -709,5 +608,27 @@ private struct HairlineDivider: View {
         Rectangle()
             .fill(.primary.opacity(0.09))
             .frame(height: 0.75)
+    }
+}
+
+/// Keeps short results compact at their intrinsic height while smoothly bounding and
+/// scrolling long multi-paragraph outputs so the card never overflows the screen.
+private struct BoundedResultScrollView<Content: View>: View {
+    let maxHeight: CGFloat
+    @ViewBuilder var content: Content
+
+    @State private var contentHeight: CGFloat = 0
+
+    var body: some View {
+        ScrollView(.vertical, showsIndicators: contentHeight > maxHeight) {
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    if height > 0 {
+                        contentHeight = height
+                    }
+                }
+        }
+        .frame(height: contentHeight > 0 ? min(contentHeight, maxHeight) : nil)
     }
 }

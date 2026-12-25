@@ -128,20 +128,14 @@ final class LLMService: Sendable {
     func translateText(
         text: String,
         targetLang: LueurLanguage,
-        isToForeign: Bool,
-        tone: ExpressionTone,
         config: LLMConfiguration
     ) async throws -> TranslateResult {
         guard config.isConfigured else { throw LLMServiceError.notConfigured }
-        let promptKey = isToForeign ? "translate_to_foreign" : "translate_to_native"
-        let systemPrompt = prompts[promptKey] ?? Copy.empty
-        var payload: [String: String] = [
+        let systemPrompt = prompts["translate"] ?? Copy.empty
+        let payload = [
             "target_lang": targetLang.llmCode,
             "text": text,
         ]
-        if isToForeign {
-            payload["tone"] = tone.rawValue
-        }
         let raw = try await sendTextCompletion(
             config: config,
             systemPrompt: systemPrompt,
@@ -150,12 +144,7 @@ final class LLMService: Sendable {
             allowReasoningFallback: false
         )
         let dto = try decodeJSON(TranslateResponseDTO.self, from: raw)
-        let notes = (dto.notes ?? []).map { TranslationNote(term: $0.term, explanation: $0.explanation) }
-        return TranslateResult(
-            translation: dto.translation,
-            notes: notes,
-            alternatives: dto.alternatives ?? []
-        )
+        return TranslateResult(translation: dto.translation)
     }
 
     func translateImage(
@@ -544,13 +533,6 @@ private struct WordResponseDTO: Decodable {
 
 private struct TranslateResponseDTO: Decodable {
     let translation: String
-    let notes: [NoteDTO]?
-    let alternatives: [String]?
-
-    struct NoteDTO: Decodable {
-        let term: String
-        let explanation: String
-    }
 }
 
 private struct ImageResponseDTO: Decodable {

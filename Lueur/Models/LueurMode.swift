@@ -74,24 +74,6 @@ enum LueurLanguage: String, CaseIterable, Identifiable, Hashable, Sendable {
     var llmCode: String { rawValue }
 }
 
-enum ExpressionTone: String, CaseIterable, Identifiable, Hashable, Sendable {
-    case natural
-    case casual
-    case formal
-    case concise
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .natural: Copy.text(.toneNatural)
-        case .casual: Copy.text(.toneCasual)
-        case .formal: Copy.text(.toneFormal)
-        case .concise: Copy.text(.toneConcise)
-        }
-    }
-}
-
 // MARK: - Optical Symbol Glyphs
 
 struct ModeGlyph: View {
@@ -104,17 +86,17 @@ struct ModeGlyph: View {
             switch mode {
             case .word:
                 Text(Copy.text(.modeGlyphWord))
-                    .font(.system(size: size * 0.92, weight: .semibold, design: .rounded))
-                    .tracking(-0.4)
+                    .font(.system(size: size * 0.92, weight: .regular, design: .rounded))
+                    .tracking(-0.3)
             case .translate:
                 Image(systemName: "translate")
-                    .font(.system(size: size * 0.94, weight: .medium))
+                    .font(.system(size: size * 0.94, weight: .regular))
             case .image:
                 Image(systemName: "viewfinder")
-                    .font(.system(size: size * 0.94, weight: .medium))
+                    .font(.system(size: size * 0.94, weight: .regular))
             case .liveCaption:
                 Image(systemName: "captions.bubble")
-                    .font(.system(size: size * 0.92, weight: .medium))
+                    .font(.system(size: size * 0.92, weight: .regular))
             }
         }
         .fixedSize()
@@ -140,16 +122,8 @@ struct WordResult: Equatable, Sendable {
     let highlightToken: String
 }
 
-struct TranslationNote: Identifiable, Equatable, Sendable {
-    let id = UUID()
-    let term: String
-    let explanation: String
-}
-
 struct TranslateResult: Equatable, Sendable {
     let translation: String
-    let notes: [TranslationNote]
-    let alternatives: [String]
 }
 
 struct ImageTranslationResult: Equatable, Sendable {
