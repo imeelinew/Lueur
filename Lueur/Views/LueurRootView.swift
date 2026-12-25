@@ -6,6 +6,9 @@ struct LueurRootView: View {
     let topAnchorInset: CGFloat
     let onDragDelta: (CGSize) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dockWidth: CGFloat = 0
+    @State private var dockFrames: [LueurMode: CGRect] = [:]
     @Namespace private var glassNS
     @State private var lastDragTranslation: CGSize = .zero
     @State private var cardHeights: [LueurMode: CGFloat] = [:]
@@ -33,16 +36,42 @@ struct LueurRootView: View {
                     }
                 }
 
-            GlassEffectContainer(spacing: 8) {
-                VStack(spacing: 12) {
+            // Both branches keep the same centerline while SwiftUI inserts/removes the dock.
+            ZStack(alignment: .top) {
+                VStack(spacing: 10) {
                     if let mode = displayedMode {
-                        expandedWorkspace(for: mode)
-                    } else {
-                        dropletDock
+                        workspaceBar(for: mode)
+                            .transition(reduceMotion ? .opacity : .offset(y: 17).combined(with: .opacity))
+                        workspaceCard(for: mode)
                     }
                 }
-                .padding(.top, topAnchorInset)
+                .frame(width: cardWidth, alignment: .top)
+
+                if displayedMode == nil {
+                    GlassEffectContainer(spacing: 8) {
+                        dropletDock
+                    }
+                    .transition(.opacity)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .top)
+            .overlay(alignment: .bottom) {
+                if displayedMode != nil, state.copiedLabel != nil {
+                    HStack(spacing: 5) {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 10, weight: .bold))
+                        Text(Copy.text(.feedbackCopied))
+                            .font(.system(size: 11))
+                    }
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 5)
+                    .glassEffect(.regular, in: Capsule())
+                    .offset(y: 38)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .padding(.top, topAnchorInset)
             .offset(y: isVisible ? 0 : -44)
             .scaleEffect(isVisible ? 1.0 : 0.64, anchor: .top)
             .opacity(isVisible ? 1.0 : 0.0)
@@ -66,6 +95,11 @@ struct LueurRootView: View {
                         state.selectMode(mode)
                     }
                 )
+                .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .named("dropletDock"))
+                } action: { frame in
+                    if state.phase == .dock { dockFrames[mode] = frame }
+                }
                 .padding(.vertical, 4)
                 .contentShape(Rectangle())
                 .onHover { inside in
@@ -82,6 +116,8 @@ struct LueurRootView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { dockWidth = $0 }
+        .coordinateSpace(name: "dropletDock")
         .animation(.spring(response: 0.38, dampingFraction: 0.78), value: state.phase == .dock)
     }
 
@@ -98,12 +134,8 @@ struct LueurRootView: View {
 
     // MARK: - Symmetrical Expanded Workspace with Synchronized Horizontal Deck
 
-    private func expandedWorkspace(for activeMode: LueurMode) -> some View {
-        let activeIndex = activeMode.workspaceIndex
-        let deckSpring = Animation.spring(response: 0.30, dampingFraction: 0.86)
-        let surfaceMorphID = (state.morphOriginMode ?? activeMode).id
-
-        return VStack(spacing: 10) {
+    private func workspaceBar(for activeMode: LueurMode) -> some View {
+        GlassEffectContainer(spacing: 8) {
             // Symmetrical Top Command Triad: [ Back ]  [ Sliding Mode Pill ]  [ Pin ]
             HStack(spacing: 10) {
                 TopOrbButton(
@@ -137,58 +169,53 @@ struct LueurRootView: View {
                 }
             }
             .gesture(tearOffDragGesture)
-            .transition(.opacity.combined(with: .scale(scale: 0.90, anchor: .top)))
+        }
+    }
 
-            // Liquid Glass Card Shell — blooms directly from the tapped droplet via shared glassEffectID,
-            // then stays rock-steady while cards glide horizontally in exact lockstep with the top capsule.
-            ZStack(alignment: .topLeading) {
-                ForEach(LueurMode.workspaceModes) { mode in
-                    let delta = CGFloat(mode.workspaceIndex - activeIndex)
-                    let isCurrent = mode == activeMode
-                    let isInteractive = state.activeMode == mode
+    private func workspaceCard(for activeMode: LueurMode) -> some View {
+        let activeIndex = activeMode.workspaceIndex
+        let deckSpring = Animation.spring(response: 0.30, dampingFraction: 0.86)
+        let source = dockFrames[state.morphOriginMode ?? activeMode]
+        let cardHeight = cardHeights[activeMode].map { min($0, maxCardHeight) }
+        let reveal = CardReveal(
+            cardWidth: cardWidth,
+            cardHeight: cardHeight,
+            sourceWidth: source?.width ?? 46,
+            offsetX: (source?.midX ?? dockWidth / 2) - dockWidth / 2,
+            offsetY: (source?.minY ?? 12) - 46
+        )
 
-                    workspaceContent(for: mode, isActive: isInteractive)
-                        .frame(width: cardWidth, alignment: .topLeading)
-                        .onGeometryChange(for: CGFloat.self) { proxy in
-                            proxy.size.height
-                        } action: { newHeight in
-                            if newHeight > 1 {
-                                cardHeights[mode] = newHeight
-                            }
+        return ZStack(alignment: .topLeading) {
+            ForEach(LueurMode.workspaceModes) { mode in
+                let delta = CGFloat(mode.workspaceIndex - activeIndex)
+                let isCurrent = mode == activeMode
+                let isInteractive = state.activeMode == mode
+
+                workspaceContent(for: mode, isActive: isInteractive)
+                    .frame(width: cardWidth, alignment: .topLeading)
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.size.height
+                    } action: { newHeight in
+                        if newHeight > 1 {
+                            cardHeights[mode] = newHeight
                         }
-                        .offset(x: delta * cardWidth)
-                        .opacity(isCurrent ? 1.0 : 0.0)
-                        .allowsHitTesting(isInteractive)
-                        .accessibilityHidden(!isInteractive)
-                }
-            }
-            .frame(
-                width: cardWidth,
-                height: cardHeights[activeMode].map { min($0, maxCardHeight) },
-                alignment: .topLeading
-            )
-            .clipped()
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .glassEffectID(surfaceMorphID, in: glassNS)
-            .animation(deckSpring, value: activeIndex)
-            .animation(deckSpring, value: cardHeights[activeMode])
-            .overlay(alignment: .bottom) {
-                if state.copiedLabel != nil {
-                    HStack(spacing: 5) {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 10, weight: .bold))
-                        Text(Copy.text(.feedbackCopied))
-                            .font(.system(size: 11))
                     }
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 5)
-                    .glassEffect(.regular, in: Capsule())
-                    .offset(y: 38)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                }
+                    .frame(height: isCurrent ? nil : 0, alignment: .top)
+                    .offset(x: delta * cardWidth)
+                    .opacity(isCurrent ? 1.0 : 0.0)
+                    .allowsHitTesting(isInteractive)
+                    .accessibilityHidden(!isInteractive)
             }
         }
+        .frame(
+            width: cardWidth,
+            height: cardHeight,
+            alignment: .topLeading
+        )
+        .clipped()
+        .animation(deckSpring, value: activeIndex)
+        .animation(deckSpring, value: cardHeights[activeMode])
+        .transition(reveal.animation(reduceMotion ? nil : .spring(response: 0.39, dampingFraction: 0.85)))
     }
 
     @ViewBuilder
@@ -218,6 +245,56 @@ struct LueurRootView: View {
             .onEnded { _ in
                 lastDragTranslation = .zero
             }
+    }
+}
+
+// Animate the glass boundary while keeping the editor at its final layout width.
+private struct CardReveal: Transition {
+    let cardWidth: CGFloat
+    let cardHeight: CGFloat?
+    let sourceWidth: CGFloat
+    let offsetX: CGFloat
+    let offsetY: CGFloat
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content.modifier(Surface(progress: phase.isIdentity ? 1 : 0, reveal: self))
+    }
+
+    private struct Surface: ViewModifier, Animatable {
+        nonisolated var progress: CGFloat
+        let reveal: CardReveal
+
+        nonisolated var animatableData: CGFloat {
+            get { progress }
+            set { progress = newValue }
+        }
+
+        func body(content: Content) -> some View {
+            let remaining = 1 - progress
+            RevealLayout(progress: progress, sourceWidth: reveal.sourceWidth) {
+                content
+            }
+            .clipShape(.rect(cornerRadius: 26))
+            .glassEffect(.regular, in: .rect(cornerRadius: 26))
+            // Keep the top edge fixed even when SwiftUI centers the outgoing view.
+            .frame(width: reveal.cardWidth, height: reveal.cardHeight, alignment: .top)
+            .offset(x: remaining * reveal.offsetX, y: remaining * reveal.offsetY)
+        }
+    }
+}
+
+private struct RevealLayout: Layout {
+    let progress: CGFloat
+    let sourceWidth: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews[0].sizeThatFits(proposal)
+        return CGSize(width: sourceWidth + (size.width - sourceWidth) * progress,
+                      height: 46 + (size.height - 46) * progress)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top, proposal: proposal)
     }
 }
 

@@ -23,7 +23,7 @@ final class LueurState {
     var phase: Phase = .hidden
     /// Preserves the active workspace across dismiss/reopen so hiding the panel never discards user context.
     var lastExpandedMode: LueurMode? = nil
-    /// Anchors the outer Liquid Glass surface ID to the originating droplet for seamless dock->card morph.
+    /// Identifies the dock button the card expands from or returns to.
     var morphOriginMode: LueurMode? = nil
     var hoveredMode: LueurMode? = nil
     var keyboardFocusedMode: LueurMode? = nil
