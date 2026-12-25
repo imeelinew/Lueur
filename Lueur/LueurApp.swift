@@ -24,6 +24,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         state.appearance.apply()
+        setupMainMenu()
+
+        // Ensure SwiftUI scene bootstrap does not overwrite the standard Edit/Window responder menu.
+        DispatchQueue.main.async { [weak self] in
+            self?.setupMainMenu()
+        }
 
         state.onOpenSettings = { [weak self] tab in
             self?.openSettings(tab: tab)
@@ -36,8 +42,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // Present droplets once on launch so the user immediately sees the notch emergence style
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-            self?.controller.presentDock()
+            self?.controller.present(phase: .dock)
         }
+    }
+
+    private func setupMainMenu() {
+        let mainMenu = NSMenu()
+
+        // Application menu
+        let appMenuItem = NSMenuItem()
+        let appMenu = NSMenu()
+        let settingsItem = NSMenuItem(
+            title: Copy.text(.menubarSettings),
+            action: #selector(handleOpenSettingsMenuItem),
+            keyEquivalent: ","
+        )
+        settingsItem.target = self
+        appMenu.addItem(settingsItem)
+        appMenu.addItem(.separator())
+        let quitItem = NSMenuItem(
+            title: Copy.text(.menubarQuit),
+            action: #selector(quitApp),
+            keyEquivalent: "q"
+        )
+        quitItem.target = self
+        appMenu.addItem(quitItem)
+        appMenuItem.submenu = appMenu
+        mainMenu.addItem(appMenuItem)
+
+        // Standard Edit menu so Cmd+Z/Shift+Cmd+Z/X/C/V/A work in NSTextField & NSSecureTextField
+        let editMenuItem = NSMenuItem()
+        let editMenu = NSMenu(title: Copy.text(.menuEdit))
+        editMenu.addItem(withTitle: Copy.text(.menuUndo), action: Selector(("undo:")), keyEquivalent: "z")
+        let redoItem = NSMenuItem(title: Copy.text(.menuRedo), action: Selector(("redo:")), keyEquivalent: "z")
+        redoItem.keyEquivalentModifierMask = [.command, .shift]
+        editMenu.addItem(redoItem)
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: Copy.text(.menuCut), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: Copy.text(.menuCopy), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: Copy.text(.menuPaste), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: Copy.text(.menuSelectAll), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenuItem.submenu = editMenu
+        mainMenu.addItem(editMenuItem)
+
+        // Window menu
+        let windowMenuItem = NSMenuItem()
+        let windowMenu = NSMenu(title: Copy.text(.menuWindow))
+        windowMenu.addItem(
+            withTitle: Copy.text(.menuCloseWindow),
+            action: #selector(NSWindow.performClose(_:)),
+            keyEquivalent: "w"
+        )
+        windowMenuItem.submenu = windowMenu
+        mainMenu.addItem(windowMenuItem)
+
+        NSApp.mainMenu = mainMenu
+        NSApp.windowsMenu = windowMenu
     }
 
     private func setupStatusItem() {
@@ -51,7 +112,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             button.image = image
             button.target = self
             button.action = #selector(handleStatusItemClick(_:))
-            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.sendAction(on: [.leftMouseDown, .rightMouseDown])
+            controller.statusItemButton = button
         }
 
         let menu = NSMenu()
@@ -85,20 +147,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
 
-        let isRightClick = event.type == .rightMouseUp
-            || (event.type == .leftMouseUp && event.modifierFlags.contains(.control))
+        let isRightClick = event.type == .rightMouseDown
+            || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
 
         if isRightClick {
             guard let statusItem, let contextMenu else { return }
             statusItem.menu = contextMenu
-            statusItem.button?.performClick(nil)
+            defer { statusItem.menu = nil }
+            sender.performClick(nil)
         } else {
             controller.toggle()
         }
     }
 
     func menuDidClose(_ menu: NSMenu) {
-        // Detach menu immediately after closing so subsequent left-clicks trigger toggle() directly
         statusItem?.menu = nil
     }
 
@@ -107,7 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func openSettings(tab: SettingsTab? = nil) {
-        controller.dismiss()
+        controller.dismiss(restorePreviousApp: false)
         settingsWindowController.show(tab: tab)
     }
 
@@ -117,7 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if NSApp.activationPolicy() == .regular {
             settingsWindowController.show()
         } else {
-            controller.presentDock()
+            controller.present()
         }
         return true
     }

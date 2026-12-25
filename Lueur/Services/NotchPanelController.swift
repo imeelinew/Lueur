@@ -1,5 +1,4 @@
 import AppKit
-import ScreenCaptureKit
 import SwiftUI
 
 final class LueurPanel: NSPanel {
@@ -10,12 +9,18 @@ final class LueurPanel: NSPanel {
 @MainActor
 final class NotchPanelController {
     let state: LueurState
+    weak var statusItemButton: NSStatusBarButton?
+
     private var panel: LueurPanel?
-    private var capturePanel: LueurPanel?
     private var globalMouseMonitor: Any?
+    private var localMouseMonitor: Any?
     private var localKeyMonitor: Any?
+    private var resignActiveObserver: NSObjectProtocol?
     private var previousApp: NSRunningApplication?
     private var activeScreen: NSScreen?
+    private var dismissGeneration: UInt64 = 0
+    private var captureProcess: Process?
+    private var captureCancelledExternally = false
 
     private let panelWidth: CGFloat = 580
     private let panelHeight: CGFloat = 620
@@ -30,7 +35,7 @@ final class NotchPanelController {
             self?.beginScreenCapture()
         }
         state.onRequestDismiss = { [weak self] in
-            self?.dismiss()
+            self?.dismiss(restorePreviousApp: true)
         }
         state.onTogglePin = { [weak self] pinned in
             self?.panel?.isMovableByWindowBackground = pinned
@@ -43,16 +48,23 @@ final class NotchPanelController {
     func toggle() {
         switch state.phase {
         case .hidden:
-            presentDock()
+            present()
         case .dock, .expanded:
-            dismiss()
+            dismiss(restorePreviousApp: true)
         case .capturing:
-            cancelCapture(returnToDock: false)
+            cancelCapture()
         }
     }
 
-    func presentDock() {
-        previousApp = NSWorkspace.shared.frontmostApplication
+    func present(phase targetOverride: LueurState.Phase? = nil) {
+        let targetPhase = targetOverride ?? state.restorablePhase
+        dismissGeneration &+= 1
+
+        let frontApp = NSWorkspace.shared.frontmostApplication
+        if frontApp?.bundleIdentifier != Bundle.main.bundleIdentifier {
+            previousApp = frontApp
+        }
+
         let screen = screenForMouseLocation()
         activeScreen = screen
 
@@ -71,16 +83,18 @@ final class NotchPanelController {
         // Allow one frame at hidden/notch origin before springing out
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            withAnimation(.spring(response: 0.40, dampingFraction: 0.76)) {
-                self.state.phase = .dock
+            withAnimation(.spring(response: 0.40, dampingFraction: 0.78)) {
+                self.state.phase = targetPhase
             }
         }
     }
 
-    func dismiss() {
+    func dismiss(restorePreviousApp: Bool = false) {
         guard state.phase != .hidden else { return }
         removeMonitors()
-        closeCaptureOverlay()
+
+        dismissGeneration &+= 1
+        let generation = dismissGeneration
 
         state.hoveredMode = nil
         state.keyboardFocusedMode = nil
@@ -91,106 +105,134 @@ final class NotchPanelController {
         }
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in
-            guard let self, self.state.phase == .hidden else { return }
+            guard let self, self.dismissGeneration == generation, self.state.phase == .hidden else { return }
             self.panel?.orderOut(nil)
             // Reusing the hidden hosting view can leave stale hover regions after the notch animation.
             self.panel = nil
-            if let previousApp = self.previousApp,
+            if restorePreviousApp,
+               NSApp.activationPolicy() != .regular,
+               let previousApp = self.previousApp,
                previousApp.bundleIdentifier != Bundle.main.bundleIdentifier {
                 previousApp.activate()
             }
         }
     }
 
+    // MARK: - Native macOS Interactive Screenshot (/usr/sbin/screencapture)
+
     func beginScreenCapture() {
+        guard state.phase != .capturing, captureProcess == nil else { return }
+
+        let previousPhase: LueurState.Phase = state.activeMode.map { .expanded($0) } ?? .dock
         let screen = activeScreen ?? screenForMouseLocation()
         activeScreen = screen
+        captureCancelledExternally = false
 
-        withAnimation(.spring(response: 0.24, dampingFraction: 0.88)) {
+        removeMonitors()
+        dismissGeneration &+= 1
+
+        withAnimation(.spring(response: 0.22, dampingFraction: 0.88)) {
             state.hoveredMode = nil
             state.keyboardFocusedMode = nil
             state.phase = .capturing
         }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak self] in
-            guard let self, self.state.phase == .capturing else { return }
-            self.panel?.orderOut(nil)
-            self.showCaptureOverlay(on: screen)
-        }
-    }
-
-    func cancelCapture(returnToDock: Bool) {
-        closeCaptureOverlay()
-        if returnToDock {
-            guard let screen = activeScreen ?? NSScreen.main else { return }
-            ensurePanelExists(on: screen)
-            positionPanel(on: screen, animated: false)
-            NSApp.activate(ignoringOtherApps: true)
-            panel?.makeKeyAndOrderFront(nil)
-            installMonitors()
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
-                state.phase = .dock
-            }
-        } else {
-            state.phase = .hidden
-            removeMonitors()
-        }
-    }
-
-    private func completeCapture(rectInScreenView: CGRect, on screen: NSScreen) {
-        closeCaptureOverlay()
-        state.capturePixelSize = CGSize(
-            width: max(40, rectInScreenView.width.rounded()),
-            height: max(30, rectInScreenView.height.rounded())
-        )
-        state.imageResult = nil
-        state.imageError = nil
-
         Task { @MainActor [weak self] in
-            guard let self else { return }
-            let hasAccess = CGPreflightScreenCaptureAccess()
-            self.state.capturePermissionMissing = !hasAccess
-            let image = hasAccess
-                ? await self.tryCaptureRegion(rectInScreenView: rectInScreenView, on: screen)
-                : nil
-            self.state.capturedImage = image
+            try? await Task.sleep(for: .milliseconds(160))
+            guard let self, self.state.phase == .capturing, !self.captureCancelledExternally else { return }
 
-            self.ensurePanelExists(on: screen)
-            self.positionPanel(on: screen, animated: false)
-            NSApp.activate(ignoringOtherApps: true)
-            self.panel?.makeKeyAndOrderFront(nil)
-            self.installMonitors()
+            self.panel?.orderOut(nil)
 
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
-                self.state.phase = .expanded(.image)
+            let tempURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("lueur-capture-\(UUID().uuidString).png")
+            defer { try? FileManager.default.removeItem(at: tempURL) }
+
+            let status = await self.runNativeScreenCapture(to: tempURL)
+
+            guard !self.captureCancelledExternally else {
+                self.state.phase = .hidden
+                return
             }
 
-            if image != nil {
+            if status == 0,
+               FileManager.default.fileExists(atPath: tempURL.path),
+               let imageData = try? Data(contentsOf: tempURL),
+               let image = NSImage(data: imageData) {
+                self.state.capturedImage = image
+                self.state.capturePixelSize = Self.pixelDimensions(of: image)
+                self.state.imageResult = nil
+                self.state.imageError = nil
+                self.state.lastExpandedMode = .image
+
+                self.restorePanelAfterCapture(on: screen, targetPhase: .expanded(.image))
                 self.state.submitImageTranslation()
+            } else {
+                // Cancelled via Esc: restore the exact previous phase cleanly
+                self.restorePanelAfterCapture(on: screen, targetPhase: previousPhase)
             }
         }
     }
 
-    private func tryCaptureRegion(rectInScreenView: CGRect, on screen: NSScreen) async -> NSImage? {
-        do {
-            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-            let screenNumber = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
-            guard let display = content.displays.first(where: { $0.displayID == screenNumber }) ?? content.displays.first else {
-                return nil
-            }
-            let filter = SCContentFilter(display: display, excludingWindows: [])
-            let config = SCStreamConfiguration()
-            let scale = screen.backingScaleFactor
-            config.sourceRect = rectInScreenView
-            config.width = max(2, Int(rectInScreenView.width * scale))
-            config.height = max(2, Int(rectInScreenView.height * scale))
-            config.showsCursor = false
+    func cancelCapture() {
+        captureCancelledExternally = true
+        captureProcess?.terminate()
+        captureProcess = nil
+        removeMonitors()
+        state.phase = .hidden
+        panel?.orderOut(nil)
+        panel = nil
+    }
 
-            let cgImage = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
-            return NSImage(cgImage: cgImage, size: rectInScreenView.size)
-        } catch {
-            return nil
+    private func runNativeScreenCapture(to outputURL: URL) async -> Int32 {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = ["-i", "-x", outputURL.path]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+
+        captureProcess = process
+        defer {
+            if captureProcess === process {
+                captureProcess = nil
+            }
         }
+
+        return await withCheckedContinuation { continuation in
+            process.terminationHandler = { terminatedProcess in
+                continuation.resume(returning: terminatedProcess.terminationStatus)
+            }
+            do {
+                try process.run()
+            } catch {
+                process.terminationHandler = nil
+                continuation.resume(returning: -1)
+            }
+        }
+    }
+
+    private func restorePanelAfterCapture(on screen: NSScreen, targetPhase: LueurState.Phase) {
+        ensurePanelExists(on: screen)
+        positionPanel(on: screen, animated: false)
+        NSApp.activate(ignoringOtherApps: true)
+        panel?.makeKeyAndOrderFront(nil)
+        installMonitors()
+
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                self.state.phase = targetPhase
+            }
+        }
+    }
+
+    private static func pixelDimensions(of image: NSImage) -> CGSize {
+        if let rep = image.representations.first(where: { $0.pixelsWide > 0 && $0.pixelsHigh > 0 }) {
+            return CGSize(width: rep.pixelsWide, height: rep.pixelsHigh)
+        }
+        if let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            return CGSize(width: cgImage.width, height: cgImage.height)
+        }
+        return CGSize(width: image.size.width.rounded(), height: image.size.height.rounded())
     }
 
     // MARK: - Panel Setup & Notch Geometry
@@ -260,41 +302,6 @@ final class NotchPanelController {
         }
     }
 
-    private func showCaptureOverlay(on screen: NSScreen) {
-        closeCaptureOverlay()
-        let overlayView = CaptureOverlayView(
-            onComplete: { [weak self] rect in
-                self?.completeCapture(rectInScreenView: rect, on: screen)
-            },
-            onCancel: { [weak self] in
-                self?.cancelCapture(returnToDock: true)
-            }
-        )
-        let hostingView = NSHostingView(rootView: overlayView)
-        hostingView.wantsLayer = true
-        hostingView.layer?.backgroundColor = NSColor.clear.cgColor
-
-        let overlay = LueurPanel(
-            contentRect: screen.frame,
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        overlay.isOpaque = false
-        overlay.backgroundColor = .clear
-        overlay.hasShadow = false
-        overlay.level = .screenSaver
-        overlay.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        overlay.contentView = hostingView
-        overlay.makeKeyAndOrderFront(nil)
-        self.capturePanel = overlay
-    }
-
-    private func closeCaptureOverlay() {
-        capturePanel?.orderOut(nil)
-        capturePanel = nil
-    }
-
     private func notchHorizontalCenter(on screen: NSScreen) -> CGFloat {
         if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             return (left.maxX + right.minX) / 2
@@ -317,6 +324,11 @@ final class NotchPanelController {
             ?? NSScreen.screens[0]
     }
 
+    private func isMouseInsideStatusItem() -> Bool {
+        guard let buttonWindow = statusItemButton?.window else { return false }
+        return buttonWindow.frame.insetBy(dx: -2, dy: -2).contains(NSEvent.mouseLocation)
+    }
+
     // MARK: - Event Monitors (Keyboard Navigation & Outside Click Dismissal)
 
     private func installMonitors() {
@@ -324,8 +336,41 @@ final class NotchPanelController {
 
         globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             Task { @MainActor in
-                guard let self, !self.state.isPinned, self.state.phase != .capturing else { return }
-                self.dismiss()
+                guard let self,
+                      !self.state.isPinned,
+                      self.state.phase != .capturing,
+                      !self.isMouseInsideStatusItem()
+                else { return }
+                self.dismiss(restorePreviousApp: false)
+            }
+        }
+
+        localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            guard let self else { return event }
+            if !self.state.isPinned,
+               self.state.phase != .capturing,
+               let eventWindow = event.window,
+               eventWindow !== self.panel,
+               eventWindow !== self.statusItemButton?.window,
+               eventWindow.level != .popUpMenu
+            {
+                self.dismiss(restorePreviousApp: false)
+            }
+            return event
+        }
+
+        resignActiveObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self,
+                      !self.state.isPinned,
+                      self.state.phase != .capturing,
+                      !self.isMouseInsideStatusItem()
+                else { return }
+                self.dismiss(restorePreviousApp: false)
             }
         }
 
@@ -340,6 +385,14 @@ final class NotchPanelController {
             NSEvent.removeMonitor(globalMouseMonitor)
             self.globalMouseMonitor = nil
         }
+        if let localMouseMonitor {
+            NSEvent.removeMonitor(localMouseMonitor)
+            self.localMouseMonitor = nil
+        }
+        if let resignActiveObserver {
+            NotificationCenter.default.removeObserver(resignActiveObserver)
+            self.resignActiveObserver = nil
+        }
         if let localKeyMonitor {
             NSEvent.removeMonitor(localKeyMonitor)
             self.localKeyMonitor = nil
@@ -348,25 +401,18 @@ final class NotchPanelController {
 
     private func handleLocalKeyDown(_ event: NSEvent) -> Bool {
         // Ignore shortcuts when Settings window is key
-        if let keyWindow = NSApp.keyWindow, keyWindow !== panel, keyWindow !== capturePanel {
+        if let keyWindow = NSApp.keyWindow, keyWindow !== panel {
             return false
         }
 
         switch state.phase {
-        case .hidden:
-            return false
-
-        case .capturing:
-            if event.keyCode == 53 { // Esc
-                cancelCapture(returnToDock: true)
-                return true
-            }
+        case .hidden, .capturing:
             return false
 
         case .dock:
             switch event.keyCode {
             case 53: // Esc
-                dismiss()
+                dismiss(restorePreviousApp: true)
                 return true
             case 123: // Left arrow
                 state.moveDockFocus(delta: -1)
@@ -397,11 +443,11 @@ final class NotchPanelController {
             }
 
         case .expanded:
-            if event.keyCode == 53 { // Esc returns to dock first
+            if event.keyCode == 53 { // Esc returns to dock
                 state.returnToDock()
                 return true
             }
-            // Local shortcut to swap translation direction
+            // Local shortcut to swap language direction
             if let swapBinding = AppShortcutSlot.swapDirection.shortcut, swapBinding.matches(event: event) {
                 state.swapActiveDirection()
                 return true

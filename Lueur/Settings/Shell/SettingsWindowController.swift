@@ -225,9 +225,10 @@ private struct SettingsRootView: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(.secondary)
-                TextField(Copy.text(.settingsSearchPlaceholder), text: $navigation.searchQuery)
+                TextField(Copy.empty, text: $navigation.searchQuery)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12.5))
+                    .accessibilityLabel(Text(Copy.text(.settingsSearchLabel)))
                 if !navigation.searchQuery.isEmpty {
                     Button {
                         navigation.searchQuery = Copy.empty

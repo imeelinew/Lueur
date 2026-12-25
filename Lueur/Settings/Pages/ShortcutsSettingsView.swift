@@ -6,7 +6,6 @@ struct ShortcutsSettingsView: View {
             Section(Copy.text(.settingsSectionGlobalShortcut)) {
                 ShortcutSettingRow(
                     label: Copy.text(.settingsGlobalShortcut),
-                    description: Copy.text(.settingsGlobalShortcutDescription),
                     shortcut: .togglePanel
                 )
             }
@@ -14,7 +13,6 @@ struct ShortcutsSettingsView: View {
             Section(Copy.text(.settingsSectionLocalShortcut)) {
                 ShortcutSettingRow(
                     label: Copy.text(.settingsSwapDirectionShortcut),
-                    description: Copy.text(.settingsSwapDirectionDescription),
                     shortcut: .swapDirection
                 )
             }

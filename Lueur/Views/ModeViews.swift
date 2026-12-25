@@ -102,7 +102,10 @@ struct WordModeView: View {
                     ProgressView()
                         .controlSize(.small)
                 } else if !state.wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    SubmitCapsuleButton(accentTint: LueurMode.word.accentTint) {
+                    SubmitCapsuleButton(
+                        accentTint: LueurMode.word.accentTint,
+                        helpText: Copy.text(.modeWordLabel)
+                    ) {
                         state.submitWordLookup()
                     }
                 }
@@ -115,21 +118,18 @@ struct WordModeView: View {
                 }
             }
 
-            // Minimalist frameless input row
-            TextField(
-                Copy.empty,
-                text: $state.wordQuery,
-                prompt: Text(Copy.text(.modePromptWord)).foregroundStyle(.tertiary)
-            )
-            .textFieldStyle(.plain)
-            .font(.system(size: 22, weight: .semibold, design: .rounded))
-            .focused($isFocused)
-            .onSubmit {
-                state.submitWordLookup()
-            }
-            .frame(minHeight: 28)
+            // Minimalist frameless input row (zero placeholder text)
+            TextField(Copy.empty, text: $state.wordQuery)
+                .textFieldStyle(.plain)
+                .font(.system(size: 22, weight: .semibold, design: .rounded))
+                .accessibilityLabel(Text(Copy.text(.modeWordLabel)))
+                .focused($isFocused)
+                .onSubmit {
+                    state.submitWordLookup()
+                }
+                .frame(minHeight: 28)
 
-            // Dynamic result / loading / error section (zero static placeholder prose)
+            // Dynamic result / loading / error section
             if state.isWordLoading && state.wordResult == nil {
                 HairlineDivider()
                 LoadingShimmerView(lineCount: 3)
@@ -150,13 +150,13 @@ struct WordModeView: View {
         .onAppear {
             guard isActive else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                if isActive { isFocused = true }
+                if state.activeMode == .word { isFocused = true }
             }
         }
         .onChange(of: isActive) { _, active in
             if active {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-                    if isActive { isFocused = true }
+                    if state.activeMode == .word { isFocused = true }
                 }
             } else {
                 isFocused = false
@@ -248,7 +248,7 @@ struct WordModeView: View {
     }
 }
 
-// MARK: - Mode 2: Unified Bidirectional Translation Card (Foreign <-> Native)
+// MARK: - Mode 2: Unified Bidirectional Translation Card
 
 struct TranslateModeView: View {
     @Bindable var state: LueurState
@@ -278,7 +278,10 @@ struct TranslateModeView: View {
                     ProgressView()
                         .controlSize(.small)
                 } else if !state.translateInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    SubmitCapsuleButton(accentTint: LueurMode.translate.accentTint) {
+                    SubmitCapsuleButton(
+                        accentTint: LueurMode.translate.accentTint,
+                        helpText: Copy.text(.modeTranslateLabel)
+                    ) {
                         state.submitTranslation()
                     }
                 }
@@ -291,23 +294,20 @@ struct TranslateModeView: View {
                 }
             }
 
-            // Source input
-            TextField(
-                Copy.empty,
-                text: $state.translateInput,
-                prompt: Text(Copy.text(.modePromptTranslate)).foregroundStyle(.tertiary),
-                axis: .vertical
-            )
-            .textFieldStyle(.plain)
-            .font(.system(size: hasResult ? 13.5 : 15))
-            .foregroundStyle(hasResult ? .secondary : .primary)
-            .lineLimit(1...5)
-            .focused($isFocused)
-            .onSubmit {
-                state.submitTranslation()
-            }
+            // Source input (zero placeholder text)
+            TextField(Copy.empty, text: $state.translateInput, axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(.system(size: hasResult ? 13.5 : 15))
+                .foregroundStyle(hasResult ? .secondary : .primary)
+                .accessibilityLabel(Text(Copy.text(.modeTranslateLabel)))
+                .lineLimit(1...5)
+                .focused($isFocused)
+                .onSubmit {
+                    state.submitTranslation()
+                }
+                .frame(minHeight: 24)
 
-            // Tone selector (honestly revealed only when writing into a foreign language)
+            // Tone selector (revealed only when translating native -> foreign)
             if state.isTranslateReversed {
                 toneSelectorBar
                     .transition(.opacity.combined(with: .move(edge: .top)))
@@ -334,13 +334,13 @@ struct TranslateModeView: View {
         .onAppear {
             guard isActive else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                if isActive { isFocused = true }
+                if state.activeMode == .translate { isFocused = true }
             }
         }
         .onChange(of: isActive) { _, active in
             if active {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-                    if isActive { isFocused = true }
+                    if state.activeMode == .translate { isFocused = true }
                 }
             } else {
                 isFocused = false
@@ -481,8 +481,6 @@ private struct AlternativeRow: View {
 struct ImageModeView: View {
     @Bindable var state: LueurState
 
-    private static let screenCapturePrivacyURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if let nsImage = state.capturedImage {
@@ -502,8 +500,6 @@ struct ImageModeView: View {
                 } else if let result = state.imageResult {
                     imageResultSection(result)
                 }
-            } else if state.capturePermissionMissing {
-                permissionEmptyState
             } else {
                 readyToCaptureEmptyState
             }
@@ -622,48 +618,6 @@ struct ImageModeView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 14)
     }
-
-    private var permissionEmptyState: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "rectangle.dashed.badge.record")
-                .font(.system(size: 22, weight: .light))
-                .foregroundStyle(.secondary)
-
-            Text(Copy.text(.modeImageNoPermission))
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-
-            HStack(spacing: 8) {
-                Button {
-                    if let url = URL(string: Self.screenCapturePrivacyURL) {
-                        NSWorkspace.shared.open(url)
-                    }
-                } label: {
-                    Text(Copy.text(.alertOpenSystemSettings))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 5.5)
-                        .background(Capsule(style: .continuous).fill(.primary.opacity(0.09)))
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    state.onRequestCapture?()
-                } label: {
-                    Text(Copy.text(.modeActionRecapture))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 5.5)
-                        .background(Capsule(style: .continuous).fill(.primary.opacity(0.05)))
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-    }
 }
 
 private struct FlowChipsRow: View {
@@ -701,6 +655,7 @@ private struct FlowChipsRow: View {
 
 private struct SubmitCapsuleButton: View {
     let accentTint: Color
+    let helpText: String
     let action: () -> Void
     @State private var isHovered = false
 
@@ -718,7 +673,8 @@ private struct SubmitCapsuleButton: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .help(Text(Copy.text(.modeActionSubmit)))
+        .help(Text(helpText))
+        .accessibilityLabel(Text(helpText))
     }
 }
 
@@ -735,6 +691,7 @@ private struct ClearIconButton: View {
         }
         .buttonStyle(.plain)
         .help(Text(Copy.text(.modeActionClear)))
+        .accessibilityLabel(Text(Copy.text(.modeActionClear)))
     }
 }
 
@@ -757,6 +714,7 @@ private struct CopyIconButton: View {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .help(Text(Copy.text(.modeActionCopy)))
+        .accessibilityLabel(Text(Copy.text(.modeActionCopy)))
     }
 }
 

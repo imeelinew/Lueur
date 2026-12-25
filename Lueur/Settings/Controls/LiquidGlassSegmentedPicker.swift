@@ -58,8 +58,8 @@ private struct LiquidGlassCapsule<Content: View>: View {
     }
 }
 
-/// Draggable Liquid Glass segmented control with adaptive segment width morphing,
-/// dual-masked lens magnification on press/drag, and alignment haptics across stops.
+/// Draggable Liquid Glass segmented control with adaptive segment width morphing
+/// and dual-masked lens magnification on press/drag.
 struct LiquidGlassSegmentedPicker<Option: Hashable & Identifiable>: View {
     let options: [Option]
     @Binding var selection: Option
@@ -71,7 +71,6 @@ struct LiquidGlassSegmentedPicker<Option: Hashable & Identifiable>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var drag: DragGesture.Value?
     @State private var segmentFrames: [Option: CGRect] = [:]
-    @State private var lastHapticOption: Option?
 
     private let pressedWidthScale: CGFloat = 1.21
     private let pressedHeight: CGFloat = 39
@@ -257,15 +256,7 @@ struct LiquidGlassSegmentedPicker<Option: Hashable & Identifiable>: View {
                     .updating($drag) { value, state, _ in
                         if isEnabled { state = value }
                     }
-                    .onChanged { value in
-                        guard isEnabled, let target = option(at: center(for: value)) else { return }
-                        if let previous = lastHapticOption, target != previous {
-                            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-                        }
-                        lastHapticOption = target
-                    }
                     .onEnded { value in
-                        lastHapticOption = nil
                         guard isEnabled, let target = option(at: center(for: value)),
                               target != selection else { return }
                         selection = target

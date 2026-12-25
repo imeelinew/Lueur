@@ -21,11 +21,13 @@ final class LueurState {
 
     // Navigation & presentation
     var phase: Phase = .hidden
+    /// Preserves the active workspace across dismiss/reopen so hiding the panel never discards user context.
+    var lastExpandedMode: LueurMode? = nil
     var hoveredMode: LueurMode? = nil
     var keyboardFocusedMode: LueurMode? = nil
     var isPinned: Bool = false
 
-    /// +1 when moving right across workspace tabs, -1 when moving left (drives synchronized directional slide).
+    /// +1 when moving right across workspace tabs, -1 when moving left.
     var transitionDirection: Int = 1
 
     // Language preferences
@@ -63,14 +65,14 @@ final class LueurState {
     }
     var connectionTestState: ConnectionTestState = .idle
 
-    // Mode 1: Word Lookup (starts completely clean — zero hardcoded demo copy)
+    // Mode 1: Word Lookup
     var wordQuery: String = Copy.empty
     var isWordReversed: Bool = false
     var wordResult: WordResult? = nil
     var isWordLoading: Bool = false
     var wordError: String? = nil
 
-    // Mode 2: Merged Translation (Foreign <-> Native, with optional Tone when writing foreign)
+    // Mode 2: Bidirectional Translation
     var translateInput: String = Copy.empty
     var isTranslateReversed: Bool = false
     var translateResult: TranslateResult? = nil
@@ -80,7 +82,6 @@ final class LueurState {
     // Mode 3: Image Capture & Translation
     var capturedImage: NSImage? = nil
     var capturePixelSize: CGSize = .zero
-    var capturePermissionMissing: Bool = false
     var imageResult: ImageTranslationResult? = nil
     var isImageLoading: Bool = false
     var imageError: String? = nil
@@ -113,6 +114,11 @@ final class LueurState {
         static let temperaturePreset = "Lueur.TemperaturePreset"
     }
 
+    private enum Defaults {
+        static let baseURL = "https://api.openai.com/v1"
+        static let model = "gpt-4o-mini"
+    }
+
     init() {
         let defaults = UserDefaults.standard
         self.nativeLanguage = defaults.string(forKey: Keys.nativeLanguage)
@@ -124,9 +130,9 @@ final class LueurState {
         self.appearance = defaults.string(forKey: Keys.appearance)
             .flatMap(AppAppearance.init(rawValue:)) ?? .system
         self.autoPrefillSelection = defaults.object(forKey: Keys.autoPrefillSelection) as? Bool ?? true
-        self.llmBaseURL = defaults.string(forKey: Keys.llmBaseURL) ?? Copy.text(.settingsBaseURLPlaceholder)
+        self.llmBaseURL = defaults.string(forKey: Keys.llmBaseURL) ?? Defaults.baseURL
         self.llmAPIKey = defaults.string(forKey: Keys.llmAPIKey) ?? Copy.empty
-        self.llmModel = defaults.string(forKey: Keys.llmModel) ?? Copy.text(.settingsModelNamePlaceholder)
+        self.llmModel = defaults.string(forKey: Keys.llmModel) ?? Defaults.model
         self.temperaturePreset = defaults.string(forKey: Keys.temperaturePreset)
             .flatMap(TemperaturePreset.init(rawValue:)) ?? .balanced
     }
@@ -149,6 +155,10 @@ final class LueurState {
             return mode
         }
         return nil
+    }
+
+    var restorablePhase: Phase {
+        lastExpandedMode.map { .expanded($0) } ?? .dock
     }
 
     var wordSourceLanguage: LueurLanguage {
@@ -182,10 +192,7 @@ final class LueurState {
 
     func selectMode(_ mode: LueurMode, fromExpandedBar: Bool = false) {
         // Live Caption button has no expanded UI by design.
-        guard mode.hasExpandedWorkspace else {
-            NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
-            return
-        }
+        guard mode.hasExpandedWorkspace else { return }
 
         if mode == .image && !fromExpandedBar {
             onRequestCapture?()
@@ -195,11 +202,13 @@ final class LueurState {
         if let current = activeMode {
             guard current != mode else { return }
             transitionDirection = mode.workspaceIndex >= current.workspaceIndex ? 1 : -1
+            lastExpandedMode = mode
             withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
                 phase = .expanded(mode)
             }
         } else {
             transitionDirection = 1
+            lastExpandedMode = mode
             withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
                 hoveredMode = nil
                 keyboardFocusedMode = nil
@@ -209,6 +218,7 @@ final class LueurState {
     }
 
     func returnToDock() {
+        lastExpandedMode = nil
         isPinned = false
         onTogglePin?(false)
         withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
@@ -230,7 +240,6 @@ final class LueurState {
     }
 
     func swapWordDirection() {
-        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
             isWordReversed.toggle()
         }
@@ -240,7 +249,6 @@ final class LueurState {
     }
 
     func swapTranslateDirection() {
-        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
             isTranslateReversed.toggle()
         }

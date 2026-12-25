@@ -2,13 +2,23 @@ import Foundation
 
 /// Pure semantic key table mapping Swift call sites to `LueurCopy.strings`.
 /// Contains zero user-facing copy text; all copy lives exclusively in `LueurCopy.strings`.
+/// Move `LueurCopy.strings` into `<locale>.lproj/` when adding additional localizations.
 enum CopyKey: String, CaseIterable, Sendable {
     // App
     case appName = "app.name"
 
-    // Menu Bar
+    // Menu Bar & Main Menu
     case menubarSettings = "menubar.settings"
     case menubarQuit = "menubar.quit"
+    case menuEdit = "menu.edit"
+    case menuUndo = "menu.undo"
+    case menuRedo = "menu.redo"
+    case menuCut = "menu.cut"
+    case menuCopy = "menu.copy"
+    case menuPaste = "menu.paste"
+    case menuSelectAll = "menu.select_all"
+    case menuWindow = "menu.window"
+    case menuCloseWindow = "menu.close_window"
 
     // Modes
     case modeWordLabel = "mode.word.label"
@@ -18,24 +28,16 @@ enum CopyKey: String, CaseIterable, Sendable {
 
     case modeGlyphWord = "mode.glyph.word"
 
-    case modePromptWord = "mode.prompt.word"
-    case modePromptTranslate = "mode.prompt.translate"
-
     case modeActionBack = "mode.action.back"
     case modeActionPin = "mode.action.pin"
     case modeActionUnpin = "mode.action.unpin"
     case modeActionSwapDirection = "mode.action.swap_direction"
-    case modeActionSubmit = "mode.action.submit"
     case modeActionClear = "mode.action.clear"
     case modeActionCopy = "mode.action.copy"
     case modeActionRecapture = "mode.action.recapture"
     case modeActionStartCapture = "mode.action.start_capture"
 
     case modeImageEmptyTitle = "mode.image.empty_title"
-    case modeImageNoPermission = "mode.image.no_permission"
-    case modeWordHint = "mode.word.hint"
-    case modeTranslateHint = "mode.translate.hint"
-    case modeLoading = "mode.loading"
     case modeErrorModelNotConfigured = "mode.error.model_not_configured"
     case modeErrorConfigureModel = "mode.error.configure_model"
     case modeErrorRetry = "mode.error.retry"
@@ -59,11 +61,8 @@ enum CopyKey: String, CaseIterable, Sendable {
     // Feedback
     case feedbackCopied = "feedback.copied"
 
-    // Capture Overlay
-    case captureEscapeBadge = "capture.escape_badge"
-
     // Settings Shell & Navigation
-    case settingsSearchPlaceholder = "settings.search.placeholder"
+    case settingsSearchLabel = "settings.search.label"
     case settingsSearchEmpty = "settings.search.empty"
     case settingsNavBack = "settings.nav.back"
     case settingsNavForward = "settings.nav.forward"
@@ -77,29 +76,23 @@ enum CopyKey: String, CaseIterable, Sendable {
 
     // Settings General
     case settingsSectionLanguage = "settings.section.language"
-    case settingsSectionExperience = "settings.section.experience"
+    case settingsSectionHabits = "settings.section.habits"
     case settingsNativeLanguage = "settings.native_language"
     case settingsDefaultForeignLanguage = "settings.default_foreign_language"
     case settingsAutoPrefillSelection = "settings.auto_prefill_selection"
-    case settingsAutoPrefillDescription = "settings.auto_prefill_description"
     case settingsDefaultTone = "settings.default_tone"
-    case settingsDefaultToneDescription = "settings.default_tone_description"
+    case settingsDefaultToneDescription = "settings.default_tone.description"
 
     // Settings Appearance
     case settingsSectionColorScheme = "settings.section.color_scheme"
 
-    // Settings Model (OpenAI Compatible)
+    // Settings Model
     case settingsSectionEndpoint = "settings.section.endpoint"
-    case settingsSectionGeneration = "settings.section.generation"
-    case settingsSectionConnection = "settings.section.connection"
+    case settingsSectionOutput = "settings.section.output"
     case settingsBaseURL = "settings.base_url"
-    case settingsBaseURLPlaceholder = "settings.base_url.placeholder"
     case settingsAPIKey = "settings.api_key"
-    case settingsAPIKeyPlaceholder = "settings.api_key.placeholder"
     case settingsModelName = "settings.model_name"
-    case settingsModelNamePlaceholder = "settings.model_name.placeholder"
     case settingsTemperature = "settings.temperature"
-    case settingsTemperatureDescription = "settings.temperature.description"
     case settingsTestConnection = "settings.test_connection"
     case settingsTestingConnection = "settings.testing_connection"
     case settingsConnectionSuccessFormat = "settings.connection_success_format"
@@ -110,9 +103,7 @@ enum CopyKey: String, CaseIterable, Sendable {
     case settingsSectionGlobalShortcut = "settings.section.global_shortcut"
     case settingsSectionLocalShortcut = "settings.section.local_shortcut"
     case settingsGlobalShortcut = "settings.global_shortcut"
-    case settingsGlobalShortcutDescription = "settings.global_shortcut.description"
     case settingsSwapDirectionShortcut = "settings.swap_direction_shortcut"
-    case settingsSwapDirectionDescription = "settings.swap_direction.description"
     case settingsPressShortcut = "settings.press_shortcut"
     case settingsRecordShortcut = "settings.record_shortcut"
     case settingsClearShortcut = "settings.clear_shortcut"
@@ -139,15 +130,7 @@ enum CopyKey: String, CaseIterable, Sendable {
     case languageKoShort = "language.ko.short"
     case languageDeShort = "language.de.short"
 
-    // Alerts & Errors
-    case alertConfirm = "alert.confirm"
-    case alertCancel = "alert.cancel"
-    case alertOpenSystemSettings = "alert.open_system_settings"
-    case alertScreenCaptureTitle = "alert.screen_capture.title"
-    case alertScreenCaptureMessage = "alert.screen_capture.message"
-    case alertTranslationFailedTitle = "alert.translation_failed.title"
-    case alertTranslationFailedMessage = "alert.translation_failed.message"
-
+    // Errors
     case errorInvalidBaseURL = "error.invalid_base_url"
     case errorHTTPStatusFormat = "error.http_status_format"
     case errorEmptyResponse = "error.empty_response"
@@ -178,7 +161,6 @@ enum CopyKey: String, CaseIterable, Sendable {
     // Formats
     case formatMiddleDot = "format.middle_dot"
     case formatSenseSeparator = "format.sense_separator"
-    case formatLanguagePair = "format.language_pair"
     case formatPixelDimensions = "format.pixel_dimensions"
     case formatSenseLine = "format.sense_line"
     case formatEllipsis = "format.ellipsis"

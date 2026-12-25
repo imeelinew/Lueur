@@ -29,10 +29,9 @@ struct GeneralSettingsView: View {
                 }
             }
 
-            Section(Copy.text(.settingsSectionExperience)) {
+            Section(Copy.text(.settingsSectionHabits)) {
                 SettingsToggleRow(
                     title: Copy.text(.settingsAutoPrefillSelection),
-                    description: Copy.text(.settingsAutoPrefillDescription),
                     isOn: $state.autoPrefillSelection
                 )
 

@@ -16,6 +16,11 @@ struct LueurRootView: View {
         state.phase == .dock || state.activeMode != nil
     }
 
+    /// Keeps the expanded workspace mounted during dismiss/reopen so hiding never flashes back to droplets.
+    private var displayedMode: LueurMode? {
+        state.activeMode ?? (state.phase == .hidden ? state.lastExpandedMode : nil)
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             // Transparent backdrop: clicking outside dismisses unless pinned
@@ -29,8 +34,8 @@ struct LueurRootView: View {
 
             GlassEffectContainer(spacing: 8) {
                 VStack(spacing: 12) {
-                    if let activeMode = state.activeMode {
-                        expandedWorkspace(for: activeMode)
+                    if let mode = displayedMode {
+                        expandedWorkspace(for: mode)
                             .transition(.opacity.combined(with: .offset(y: -10)))
                     } else {
                         dropletDock
@@ -83,6 +88,9 @@ struct LueurRootView: View {
 
     private func setDockHover(_ mode: LueurMode?) {
         guard state.phase == .dock, state.hoveredMode != mode else { return }
+        if mode != nil {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        }
         withAnimation(.smooth(duration: 0.20)) {
             state.hoveredMode = mode
             if mode != nil { state.keyboardFocusedMode = nil }
@@ -135,8 +143,9 @@ struct LueurRootView: View {
                 ForEach(LueurMode.workspaceModes) { mode in
                     let delta = CGFloat(mode.workspaceIndex - activeIndex)
                     let isCurrent = mode == activeMode
+                    let isInteractive = state.activeMode == mode
 
-                    workspaceContent(for: mode, isActive: isCurrent)
+                    workspaceContent(for: mode, isActive: isInteractive)
                         .frame(width: cardWidth, alignment: .topLeading)
                         .onGeometryChange(for: CGFloat.self) { proxy in
                             proxy.size.height
@@ -147,8 +156,8 @@ struct LueurRootView: View {
                         }
                         .offset(x: delta * cardWidth)
                         .opacity(isCurrent ? 1.0 : 0.0)
-                        .allowsHitTesting(isCurrent)
-                        .accessibilityHidden(!isCurrent)
+                        .allowsHitTesting(isInteractive)
+                        .accessibilityHidden(!isInteractive)
                 }
             }
             .frame(
@@ -266,7 +275,6 @@ private struct WorkspaceModeBar: View {
     @State private var hoveredMode: LueurMode? = nil
     @State private var segmentFrames: [LueurMode: CGRect] = [:]
     @State private var isScrubbing = false
-    @State private var lastScrubMode: LueurMode? = nil
 
     private let trackSpace = "lueur-mode-bar-track"
 
@@ -317,8 +325,13 @@ private struct WorkspaceModeBar: View {
         }
         .contentShape(Capsule())
         .onHover { inside in
+            let nextHovered = inside ? mode : (hoveredMode == mode ? nil : hoveredMode)
+            guard nextHovered != hoveredMode else { return }
+            if nextHovered != nil {
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            }
             withAnimation(.easeOut(duration: 0.14)) {
-                hoveredMode = inside ? mode : (hoveredMode == mode ? nil : hoveredMode)
+                hoveredMode = nextHovered
             }
         }
     }
@@ -329,18 +342,12 @@ private struct WorkspaceModeBar: View {
                 isScrubbing = true
                 guard let target = mode(at: value.location.x) else { return }
                 if target != activeMode {
-                    if lastScrubMode != target {
-                        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-                        lastScrubMode = target
-                    }
                     onSelect(target)
                 }
             }
             .onEnded { value in
                 isScrubbing = false
-                lastScrubMode = nil
                 if let target = mode(at: value.location.x), target != activeMode {
-                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
                     onSelect(target)
                 }
             }

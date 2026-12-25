@@ -1,50 +1,51 @@
 /* App */
 "app.name" = "Lueur";
 
-/* Menu Bar */
+/* Menu Bar & Main Menu */
 "menubar.settings" = "设置…";
 "menubar.quit" = "退出 Lueur";
+"menu.edit" = "编辑";
+"menu.undo" = "撤销";
+"menu.redo" = "重做";
+"menu.cut" = "剪切";
+"menu.copy" = "拷贝";
+"menu.paste" = "粘贴";
+"menu.select_all" = "全选";
+"menu.window" = "窗口";
+"menu.close_window" = "关闭窗口";
 
 /* Modes */
 "mode.word.label" = "查词";
 "mode.translate.label" = "翻译";
-"mode.image.label" = "译图";
+"mode.image.label" = "翻译图片";
 "mode.live_caption.label" = "实时字幕";
 
 "mode.glyph.word" = "Aa";
 
-"mode.prompt.word" = "输入单词或短语…";
-"mode.prompt.translate" = "输入或粘贴待翻译内容…";
-
 "mode.action.back" = "返回";
 "mode.action.pin" = "置顶";
 "mode.action.unpin" = "取消置顶";
-"mode.action.swap_direction" = "切换翻译方向";
-"mode.action.submit" = "翻译";
+"mode.action.swap_direction" = "互换语言";
 "mode.action.clear" = "清空";
 "mode.action.copy" = "复制";
 "mode.action.recapture" = "重新截图";
-"mode.action.start_capture" = "框选屏幕区域";
+"mode.action.start_capture" = "开始截取";
 
-"mode.image.empty_title" = "框选屏幕任意区域进行译图";
-"mode.image.no_permission" = "需要屏幕录制权限以捕获画面";
-"mode.word.hint" = "↩ 查词";
-"mode.translate.hint" = "↩ 翻译";
-"mode.loading" = "正在生成…";
-"mode.error.model_not_configured" = "尚未配置 AI 模型";
-"mode.error.configure_model" = "配置模型";
+"mode.image.empty_title" = "选取屏幕区域即可翻译图片";
+"mode.error.model_not_configured" = "尚未配置模型";
+"mode.error.configure_model" = "前往设置";
 "mode.error.retry" = "重试";
 
 /* Expression Tones */
-"tone.natural" = "Natural";
-"tone.casual" = "Casual";
-"tone.formal" = "Formal";
-"tone.concise" = "Concise";
+"tone.natural" = "自然";
+"tone.casual" = "口语";
+"tone.formal" = "正式";
+"tone.concise" = "简洁";
 
 /* Temperature Presets */
-"temp.precise" = "精准";
+"temp.precise" = "严谨";
 "temp.balanced" = "均衡";
-"temp.creative" = "灵动";
+"temp.creative" = "灵活";
 
 /* Appearance */
 "appearance.system" = "跟随系统";
@@ -54,108 +55,87 @@
 /* Feedback */
 "feedback.copied" = "已复制";
 
-/* Capture Overlay */
-"capture.escape_badge" = "⎋";
-
 /* Settings Shell & Navigation */
-"settings.search.placeholder" = "搜索设置";
-"settings.search.empty" = "无匹配设置";
+"settings.search.label" = "搜索";
+"settings.search.empty" = "无结果";
 "settings.nav.back" = "返回";
 "settings.nav.forward" = "前进";
 
 /* Settings Tabs */
 "settings.tab.general" = "通用";
 "settings.tab.appearance" = "外观";
-"settings.tab.model" = "AI 模型";
+"settings.tab.model" = "模型";
 "settings.tab.shortcuts" = "快捷键";
 "settings.tab.about" = "关于";
 
 /* Settings General */
 "settings.section.language" = "语言";
-"settings.section.experience" = "体验";
+"settings.section.habits" = "使用习惯";
 "settings.native_language" = "母语";
 "settings.default_foreign_language" = "默认外语";
-"settings.auto_prefill_selection" = "自动带入选中文本";
-"settings.auto_prefill_description" = "呼出 Lueur 时自动填入剪贴板或选中内容";
-"settings.default_tone" = "默认表达风格";
-"settings.default_tone_description" = "母语译外语时优先采用的语气";
+"settings.auto_prefill_selection" = "自动填入选中文本";
+"settings.default_tone" = "默认语气";
+"settings.default_tone.description" = "母语译为外语时生效";
 
 /* Settings Appearance */
-"settings.section.color_scheme" = "外观模式";
+"settings.section.color_scheme" = "主题";
 
 /* Settings Model */
-"settings.section.endpoint" = "OpenAI 兼容接口";
-"settings.section.generation" = "生成参数";
-"settings.section.connection" = "连接检查";
-"settings.base_url" = "API 地址";
-"settings.base_url.placeholder" = "https://api.openai.com/v1";
-"settings.api_key" = "API 密钥";
-"settings.api_key.placeholder" = "sk-...";
+"settings.section.endpoint" = "接口配置";
+"settings.section.output" = "输出偏好";
+"settings.base_url" = "接口地址";
+"settings.api_key" = "访问密钥";
 "settings.model_name" = "模型名称";
-"settings.model_name.placeholder" = "gpt-4o-mini";
-"settings.temperature" = "生成倾向";
-"settings.temperature.description" = "控制译文措辞的克制与灵动程度";
+"settings.temperature" = "表达自由度";
 "settings.test_connection" = "测试连接";
-"settings.testing_connection" = "测试中…";
-"settings.connection_success_format" = "连接正常 · %d ms";
+"settings.testing_connection" = "正在测试连接…";
+"settings.connection_success_format" = "已连接 · %d 毫秒";
 "settings.show_key" = "显示密钥";
 "settings.hide_key" = "隐藏密钥";
 
 /* Settings Shortcuts */
-"settings.section.global_shortcut" = "全局快捷键";
-"settings.section.local_shortcut" = "面板内快捷键";
-"settings.global_shortcut" = "呼出 Lueur";
-"settings.global_shortcut.description" = "在任意应用顶部呼出或收起浮窗";
-"settings.swap_direction_shortcut" = "切换翻译方向";
-"settings.swap_direction.description" = "在查词或翻译卡片中反转语言方向";
+"settings.section.global_shortcut" = "全局";
+"settings.section.local_shortcut" = "应用内";
+"settings.global_shortcut" = "显示或隐藏 Lueur";
+"settings.swap_direction_shortcut" = "互换语言";
 "settings.press_shortcut" = "按下快捷键";
-"settings.record_shortcut" = "录制快捷键";
+"settings.record_shortcut" = "点击设置";
 "settings.clear_shortcut" = "清除快捷键";
 "settings.reset_shortcut" = "恢复默认";
 
 /* Settings About */
 "settings.version_format" = "版本 %@";
-"settings.about.tagline" = "悬于屏幕顶部的轻盈 AI 语言工具";
+"settings.about.tagline" = "桌面查词与翻译工具";
 
 /* Languages */
 "language.zh_hans.name" = "简体中文";
-"language.zh_hant.name" = "繁體中文";
-"language.ja.name" = "日本語";
-"language.en.name" = "English";
-"language.fr.name" = "Français";
-"language.ko.name" = "한국어";
-"language.de.name" = "Deutsch";
+"language.zh_hant.name" = "繁体中文";
+"language.ja.name" = "日语";
+"language.en.name" = "英语";
+"language.fr.name" = "法语";
+"language.ko.name" = "韩语";
+"language.de.name" = "德语";
 
 "language.zh_hans.short" = "简中";
 "language.zh_hant.short" = "繁中";
-"language.ja.short" = "JA";
-"language.en.short" = "EN";
-"language.fr.short" = "FR";
-"language.ko.short" = "KO";
-"language.de.short" = "DE";
+"language.ja.short" = "日语";
+"language.en.short" = "英语";
+"language.fr.short" = "法语";
+"language.ko.short" = "韩语";
+"language.de.short" = "德语";
 
-/* Alerts & Errors */
-"alert.confirm" = "好";
-"alert.cancel" = "取消";
-"alert.open_system_settings" = "前往系统设置";
-
-"alert.screen_capture.title" = "需要屏幕录制权限";
-"alert.screen_capture.message" = "开启后即可框选屏幕任意区域进行译图。";
-
-"alert.translation_failed.title" = "暂时无法翻译";
-"alert.translation_failed.message" = "请检查网络或 AI 模型配置后重试。";
-
-"error.invalid_base_url" = "API 地址格式无效";
-"error.http_status_format" = "请求失败（HTTP %d）";
+/* Errors */
+"error.invalid_base_url" = "接口地址格式无效";
+"error.http_status_format" = "请求失败（状态码 %d）";
 "error.empty_response" = "模型未返回有效内容";
-"error.invalid_json" = "响应解析失败，请稍后重试";
+"error.invalid_json" = "未能解析返回结果，请重试";
 
 /* Shortcut Key Names */
 "key.control" = "⌃";
 "key.option" = "⌥";
 "key.shift" = "⇧";
 "key.command" = "⌘";
-"key.space" = "Space";
+"key.space" = "空格";
 "key.return" = "↵";
 "key.keypad_enter" = "⌤";
 "key.tab" = "⇥";
@@ -170,12 +150,11 @@
 "key.end" = "↘";
 "key.page_up" = "⇞";
 "key.page_down" = "⇟";
-"key.fallback_format" = "Key %d";
+"key.fallback_format" = "按键 %d";
 
 /* Formats */
 "format.middle_dot" = "·";
 "format.sense_separator" = "；";
-"format.language_pair" = "%@ → %@";
 "format.pixel_dimensions" = "%d × %d";
 "format.sense_line" = "%@ %@";
 "format.ellipsis" = "…";
