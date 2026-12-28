@@ -19,7 +19,7 @@ struct GeneralSettingsView: View {
 
                 PreferencesRow(label: Copy.text(.settingsDefaultForeignLanguage)) {
                     Picker(Copy.text(.settingsDefaultForeignLanguage), selection: $state.foreignLanguage) {
-                        ForEach(LueurLanguage.foreignChoices) { language in
+                        ForEach(LueurLanguage.foreignChoices.filter { $0 != state.nativeLanguage }) { language in
                             Text(language.displayName).tag(language)
                         }
                     }

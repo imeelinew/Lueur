@@ -32,6 +32,8 @@ enum CopyKey: String, CaseIterable, Sendable {
     case modeActionPin = "mode.action.pin"
     case modeActionUnpin = "mode.action.unpin"
     case modeActionTargetLanguage = "mode.action.target_language"
+    case modeLanguagePair = "mode.language_pair"
+    case modeFixedLanguage = "mode.fixed_language"
     case modeActionClear = "mode.action.clear"
     case modeActionCopy = "mode.action.copy"
     case modeActionRecapture = "mode.action.recapture"

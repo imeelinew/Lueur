@@ -4,51 +4,31 @@ import SwiftUI
 // MARK: - Shared Target Language Picker (Unified Across Word, Translate, and Image)
 
 struct TargetLanguagePicker: View {
-    let selected: LueurLanguage
-    let options: [LueurLanguage]
-    let onSelect: (LueurLanguage) -> Void
+    let state: LueurState
+    let selected: LueurLanguage?
+    let onSelect: @MainActor (LueurLanguage?) -> Void
 
     @State private var isHovered = false
 
+    private var pairLabel: String {
+        Copy.format(.modeLanguagePair, state.nativeLanguage.displayName, state.foreignLanguage.displayName)
+    }
+
     var body: some View {
         Menu {
-            ForEach(options) { lang in
-                Button {
-                    onSelect(lang)
-                } label: {
-                    if lang == selected {
-                        Label(lang.displayName, systemImage: "checkmark")
-                    } else {
-                        Text(lang.displayName)
-                    }
+            Picker(Copy.text(.modeActionTargetLanguage), selection: Binding(get: { selected }, set: onSelect)) {
+                Text(pairLabel).tag(nil as LueurLanguage?)
+                Divider()
+                ForEach(state.orderedTargetLanguages) { language in
+                    Text(Copy.format(.modeFixedLanguage, language.displayName)).tag(Optional(language))
                 }
             }
+            .pickerStyle(.inline)
+            .labelsHidden()
         } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "arrow.right")
-                    .font(.system(size: 9.5, weight: .bold))
-                    .foregroundStyle(.secondary)
-
-                Text(selected.displayName)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.primary.opacity(isHovered ? 0.96 : 0.80))
-                    .contentTransition(.numericText())
-
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8.5, weight: .bold))
-                    .foregroundStyle(.tertiary)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(.primary.opacity(isHovered ? 0.105 : 0.06))
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(.primary.opacity(isHovered ? 0.12 : 0.05), lineWidth: 0.6)
-            )
-            .contentShape(Capsule())
+            Text(selected.map { Copy.format(.modeFixedLanguage, $0.displayName) } ?? pairLabel)
+                .font(.system(size: 12))
+                .foregroundStyle(.primary.opacity(isHovered ? 0.96 : 0.80))
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -60,6 +40,7 @@ struct TargetLanguagePicker: View {
         }
         .help(Text(Copy.text(.modeActionTargetLanguage)))
         .accessibilityLabel(Text(Copy.text(.modeActionTargetLanguage)))
+        .accessibilityValue(Text(selected?.displayName ?? pairLabel))
     }
 }
 
@@ -75,8 +56,8 @@ struct WordModeView: View {
             // Top anchor row: unified target language picker + trailing utilities
             HStack(spacing: 8) {
                 TargetLanguagePicker(
+                    state: state,
                     selected: state.wordTargetLanguage,
-                    options: state.orderedTargetLanguages,
                     onSelect: { state.setWordTarget($0) }
                 )
 
@@ -255,8 +236,8 @@ struct TranslateModeView: View {
             // Top anchor row: identical target language picker baseline
             HStack(spacing: 8) {
                 TargetLanguagePicker(
+                    state: state,
                     selected: state.translateTargetLanguage,
-                    options: state.orderedTargetLanguages,
                     onSelect: { state.setTranslateTarget($0) }
                 )
 
@@ -364,8 +345,8 @@ struct ImageModeView: View {
             // Top anchor row: identical target language picker baseline
             HStack(spacing: 8) {
                 TargetLanguagePicker(
+                    state: state,
                     selected: state.imageTargetLanguage,
-                    options: state.orderedTargetLanguages,
                     onSelect: { state.setImageTarget($0) }
                 )
 
