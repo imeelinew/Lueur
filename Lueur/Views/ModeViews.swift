@@ -85,6 +85,7 @@ struct WordModeView: View {
                 if state.isWordLoading {
                     ProgressView()
                         .controlSize(.small)
+                        .frame(width: 24, height: 24)
                 } else if !state.wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     SubmitCapsuleButton(
                         accentTint: LueurMode.word.accentTint,
@@ -101,6 +102,7 @@ struct WordModeView: View {
                     }
                 }
             }
+            .frame(minHeight: 24)
 
             // Minimalist frameless input row (zero placeholder text)
             TextField(Copy.empty, text: $state.wordQuery)
@@ -150,80 +152,81 @@ struct WordModeView: View {
 
     @ViewBuilder
     private func wordResultSection(_ result: WordResult) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if !result.phonetic.isEmpty || result.headword.lowercased() != state.wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-                HStack(spacing: 8) {
-                    if result.headword.lowercased() != state.wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-                        Text(result.headword)
-                            .font(.system(size: 14, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.primary.opacity(0.9))
-                    }
-                    if !result.phonetic.isEmpty {
-                        Text(result.phonetic)
-                            .font(.system(size: 12.5, weight: .regular, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                    }
+        // The displayed response belongs to the submitted query, even while editing the next one.
+        let showHeadword = result.headword.lowercased() != state.wordResultQuery.lowercased()
 
-                    Spacer()
+        // Keep long headwords and phonetics inside the same scroll limit as the senses.
+        BoundedResultScrollView(result: result, maxHeight: 374) {
+            VStack(alignment: .leading, spacing: 14) {
+                if showHeadword || !result.phonetic.isEmpty {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        if showHeadword {
+                            Text(result.headword)
+                                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.primary.opacity(0.9))
+                        }
+                        if !result.phonetic.isEmpty {
+                            Text(result.phonetic)
+                                .font(.system(size: 12.5, weight: .regular, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                        }
 
-                    CopyIconButton {
-                        let combined = result.senses
-                            .map { Copy.format(.formatSenseLine, $0.partOfSpeech, $0.meaning) }
-                            .joined(separator: Copy.text(.formatSenseSeparator))
-                        state.copy(combined.isEmpty ? result.headword : combined)
+                        Spacer()
+
+                        CopyIconButton {
+                            let combined = result.senses
+                                .map { Copy.format(.formatSenseLine, $0.partOfSpeech, $0.meaning) }
+                                .joined(separator: Copy.text(.formatSenseSeparator))
+                            state.copy(combined.isEmpty ? result.headword : combined)
+                        }
                     }
                 }
-                .padding(.top, -6)
-            }
 
-            HairlineDivider()
+                HairlineDivider()
 
-            BoundedResultScrollView(maxHeight: 330) {
-                VStack(alignment: .leading, spacing: 14) {
-                    // Aligned Part-of-Speech Senses (constant vertical scan axis)
-                    if !result.senses.isEmpty {
-                        VStack(alignment: .leading, spacing: 9) {
-                            ForEach(result.senses) { sense in
-                                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                    Text(sense.partOfSpeech)
-                                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 38, alignment: .trailing)
-
-                                    Text(sense.meaning)
-                                        .font(.system(size: 15, weight: .medium))
-                                        .foregroundStyle(.primary)
-                                        .lineSpacing(3)
-                                        .textSelection(.enabled)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                            }
-                        }
-                    }
-
-                    // Contextual bilingual example
-                    if !result.exampleSource.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            highlightedSentence(result.exampleSource, token: result.highlightToken)
-                                .font(.system(size: 13.5, weight: .regular))
-                                .foregroundStyle(.primary.opacity(0.86))
-                                .lineSpacing(3)
-                                .textSelection(.enabled)
-
-                            if !result.exampleTarget.isEmpty {
-                                Text(result.exampleTarget)
-                                    .font(.system(size: 12.5))
+                // Aligned Part-of-Speech Senses (constant vertical scan axis)
+                if !result.senses.isEmpty {
+                    VStack(alignment: .leading, spacing: 9) {
+                        ForEach(result.senses) { sense in
+                            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                Text(sense.partOfSpeech)
+                                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                                     .foregroundStyle(.secondary)
-                                    .lineSpacing(2)
+                                    .frame(width: 38, alignment: .trailing)
+
+                                Text(sense.meaning)
+                                    .font(.system(size: 15, weight: .medium))
+                                    .foregroundStyle(.primary)
+                                    .lineSpacing(3)
                                     .textSelection(.enabled)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                         }
-                        .padding(.top, 2)
                     }
+                }
+
+                // Contextual bilingual example
+                if !result.exampleSource.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        highlightedSentence(result.exampleSource, token: result.highlightToken)
+                            .font(.system(size: 13.5, weight: .regular))
+                            .foregroundStyle(.primary.opacity(0.86))
+                            .lineSpacing(3)
+                            .textSelection(.enabled)
+
+                        if !result.exampleTarget.isEmpty {
+                            Text(result.exampleTarget)
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(.secondary)
+                                .lineSpacing(2)
+                                .textSelection(.enabled)
+                        }
+                    }
+                    .padding(.top, 2)
                 }
             }
         }
-        .transition(.opacity.combined(with: .move(edge: .bottom)))
+        .transition(.opacity)
     }
 
     private func highlightedSentence(_ sentence: String, token: String) -> Text {
@@ -262,6 +265,7 @@ struct TranslateModeView: View {
                 if state.isTranslateLoading {
                     ProgressView()
                         .controlSize(.small)
+                        .frame(width: 24, height: 24)
                 } else if !state.translateInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     SubmitCapsuleButton(
                         accentTint: LueurMode.translate.accentTint,
@@ -278,14 +282,16 @@ struct TranslateModeView: View {
                     }
                 }
             }
+            .frame(minHeight: 24)
 
             // Source input (zero placeholder text)
             TextField(Copy.empty, text: $state.translateInput, axis: .vertical)
                 .textFieldStyle(.plain)
-                .font(.system(size: hasResult ? 13.5 : 15))
+                .font(.system(size: 15))
                 .foregroundStyle(hasResult ? .secondary : .primary)
                 .accessibilityLabel(Text(Copy.text(.modeTranslateLabel)))
                 .lineLimit(1...5)
+                .fixedSize(horizontal: false, vertical: true)
                 .focused($isFocused)
                 .onSubmit {
                     state.submitTranslation()
@@ -334,7 +340,7 @@ struct TranslateModeView: View {
         VStack(alignment: .leading, spacing: 10) {
             HairlineDivider()
 
-            BoundedResultScrollView(maxHeight: 320, onCopy: { state.copy(result.translation) }) {
+            BoundedResultScrollView(result: result, maxHeight: 310, onCopy: { state.copy(result.translation) }) {
                 Text(result.translation)
                     .font(.system(size: isLong ? 14 : 17, weight: isLong ? .regular : .medium))
                     .foregroundStyle(.primary)
@@ -344,7 +350,7 @@ struct TranslateModeView: View {
                     .padding(.trailing, 4)
             }
         }
-        .transition(.opacity.combined(with: .move(edge: .bottom)))
+        .transition(.opacity)
     }
 }
 
@@ -414,7 +420,7 @@ struct ImageModeView: View {
 
                     HairlineDivider()
 
-                    BoundedResultScrollView(maxHeight: 330, onCopy: { state.copy(result.translation) }) {
+                    BoundedResultScrollView(result: result, maxHeight: 330, onCopy: { state.copy(result.translation) }) {
                         Text(result.translation)
                             .font(.system(size: isLong ? 14 : 16, weight: isLong ? .regular : .medium))
                             .foregroundStyle(.primary)
@@ -423,7 +429,7 @@ struct ImageModeView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.trailing, 4)
                     }
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    .transition(.opacity)
                 }
             } else {
                 readyToCaptureEmptyState
@@ -601,7 +607,8 @@ private struct HairlineDivider: View {
 
 /// Keeps short results compact at their intrinsic height while smoothly bounding and
 /// scrolling long multi-paragraph outputs so the card never overflows the screen.
-private struct BoundedResultScrollView<Content: View>: View {
+private struct BoundedResultScrollView<Result: Equatable, Content: View>: View {
+    let result: Result
     let maxHeight: CGFloat
     var onCopy: (() -> Void)? = nil
     @ViewBuilder var content: Content
@@ -620,7 +627,11 @@ private struct BoundedResultScrollView<Content: View>: View {
                     }
             }
             .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
             .scrollPosition($position)
+            .onChange(of: result) {
+                position.scrollTo(edge: .top)
+            }
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 geometry.contentOffset.y + geometry.contentInsets.top
             } action: { _, value in

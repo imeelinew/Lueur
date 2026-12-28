@@ -62,6 +62,7 @@ final class LueurState {
     var wordQuery: String = Copy.empty
     var wordTargetLanguage: LueurLanguage
     var wordResult: WordResult? = nil
+    private(set) var wordResultQuery: String = Copy.empty
     var isWordLoading: Bool = false
     var wordError: String? = nil
 
@@ -290,6 +291,7 @@ final class LueurState {
                 )
                 guard !Task.isCancelled, let self, self.wordRequestID == requestID else { return }
                 withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                    self.wordResultQuery = trimmed
                     self.wordResult = result
                     self.isWordLoading = false
                     self.wordError = nil
@@ -311,6 +313,7 @@ final class LueurState {
         wordRequestID &+= 1
         wordQuery = Copy.empty
         wordResult = nil
+        wordResultQuery = Copy.empty
         wordError = nil
         isWordLoading = false
     }

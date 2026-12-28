@@ -246,6 +246,7 @@ struct LueurRootView: View {
 
                 workspaceContent(for: mode, isActive: isInteractive)
                     .frame(width: cardWidth, alignment: .topLeading)
+                    .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) { proxy in
                         proxy.size.height
                     } action: { newHeight in
