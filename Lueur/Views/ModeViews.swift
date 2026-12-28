@@ -175,7 +175,7 @@ struct WordModeView: View {
                                     .foregroundStyle(.secondary)
                                     .frame(width: 38, alignment: .trailing)
 
-                                Text(sense.meaning)
+                                Text(MarkdownResult.render(sense.meaning, size: 15))
                                     .font(.system(size: 15, weight: .medium))
                                     .foregroundStyle(.primary)
                                     .lineSpacing(3)
@@ -196,7 +196,7 @@ struct WordModeView: View {
                             .textSelection(.enabled)
 
                         if !result.exampleTarget.isEmpty {
-                            Text(result.exampleTarget)
+                            Text(MarkdownResult.render(result.exampleTarget, size: 12.5))
                                 .font(.system(size: 12.5))
                                 .foregroundStyle(.secondary)
                                 .lineSpacing(2)
@@ -211,7 +211,7 @@ struct WordModeView: View {
     }
 
     private func highlightedSentence(_ sentence: String, token: String) -> Text {
-        var attributed = AttributedString(sentence)
+        var attributed = MarkdownResult.render(sentence, size: 13.5)
         if !token.isEmpty, let range = attributed.range(of: token, options: .caseInsensitive) {
             attributed[range].foregroundColor = LueurMode.word.accentTint
             attributed[range].inlinePresentationIntent = .stronglyEmphasized
@@ -271,7 +271,11 @@ struct TranslateModeView: View {
                 .font(.system(size: 15))
                 .foregroundStyle(hasResult ? .secondary : .primary)
                 .accessibilityLabel(Text(Copy.text(.modeTranslateLabel)))
-                .lineLimit(1...5)
+                // TextField budgets 18 pt per line, but mixed CJK text uses 19 pt.
+                // Let the viewport cap five rows and clip glyphs with their selection.
+                .lineLimit(1...6)
+                .frame(maxHeight: 5 * 19)
+                .clipped()
                 .fixedSize(horizontal: false, vertical: true)
                 .focused($isFocused)
                 .onSubmit {
@@ -316,19 +320,11 @@ struct TranslateModeView: View {
 
     @ViewBuilder
     private func translateResultSection(_ result: TranslateResult) -> some View {
-        let isLong = result.translation.count > 160 || result.translation.contains("\n")
-
         VStack(alignment: .leading, spacing: 10) {
             HairlineDivider()
 
             BoundedResultScrollView(result: result, maxHeight: 310, onCopy: { state.copy(result.translation) }) {
-                Text(result.translation)
-                    .font(.system(size: isLong ? 14 : 17, weight: isLong ? .regular : .medium))
-                    .foregroundStyle(.primary)
-                    .lineSpacing(isLong ? 5.5 : 5)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.trailing, 4)
+                TranslationResultText(source: result.translation, shortSize: 17).equatable()
             }
         }
         .transition(.opacity)
@@ -397,18 +393,10 @@ struct ImageModeView: View {
                         onRetry: { state.submitImageTranslation() }
                     )
                 } else if let result = state.imageResult {
-                    let isLong = result.translation.count > 160 || result.translation.contains("\n")
-
                     HairlineDivider()
 
                     BoundedResultScrollView(result: result, maxHeight: 330, onCopy: { state.copy(result.translation) }) {
-                        Text(result.translation)
-                            .font(.system(size: isLong ? 14 : 16, weight: isLong ? .regular : .medium))
-                            .foregroundStyle(.primary)
-                            .lineSpacing(isLong ? 5.5 : 5)
-                            .textSelection(.enabled)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.trailing, 4)
+                        TranslationResultText(source: result.translation, shortSize: 16).equatable()
                     }
                     .transition(.opacity)
                 }
