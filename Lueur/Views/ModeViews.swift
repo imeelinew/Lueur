@@ -334,20 +334,14 @@ struct TranslateModeView: View {
         VStack(alignment: .leading, spacing: 10) {
             HairlineDivider()
 
-            HStack(alignment: .top, spacing: 8) {
-                BoundedResultScrollView(maxHeight: 320) {
-                    Text(result.translation)
-                        .font(.system(size: isLong ? 14 : 17, weight: isLong ? .regular : .medium))
-                        .foregroundStyle(.primary)
-                        .lineSpacing(isLong ? 5.5 : 5)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.trailing, 4)
-                }
-
-                CopyIconButton {
-                    state.copy(result.translation)
-                }
+            BoundedResultScrollView(maxHeight: 320, onCopy: { state.copy(result.translation) }) {
+                Text(result.translation)
+                    .font(.system(size: isLong ? 14 : 17, weight: isLong ? .regular : .medium))
+                    .foregroundStyle(.primary)
+                    .lineSpacing(isLong ? 5.5 : 5)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.trailing, 4)
             }
         }
         .transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -420,20 +414,14 @@ struct ImageModeView: View {
 
                     HairlineDivider()
 
-                    HStack(alignment: .top, spacing: 8) {
-                        BoundedResultScrollView(maxHeight: 330) {
-                            Text(result.translation)
-                                .font(.system(size: isLong ? 14 : 16, weight: isLong ? .regular : .medium))
-                                .foregroundStyle(.primary)
-                                .lineSpacing(isLong ? 5.5 : 5)
-                                .textSelection(.enabled)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.trailing, 4)
-                        }
-
-                        CopyIconButton {
-                            state.copy(result.translation)
-                        }
+                    BoundedResultScrollView(maxHeight: 330, onCopy: { state.copy(result.translation) }) {
+                        Text(result.translation)
+                            .font(.system(size: isLong ? 14 : 16, weight: isLong ? .regular : .medium))
+                            .foregroundStyle(.primary)
+                            .lineSpacing(isLong ? 5.5 : 5)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.trailing, 4)
                     }
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
@@ -615,20 +603,90 @@ private struct HairlineDivider: View {
 /// scrolling long multi-paragraph outputs so the card never overflows the screen.
 private struct BoundedResultScrollView<Content: View>: View {
     let maxHeight: CGFloat
+    var onCopy: (() -> Void)? = nil
     @ViewBuilder var content: Content
 
     @State private var contentHeight: CGFloat = 0
+    @State private var offset: CGFloat = 0
+    @State private var position = ScrollPosition(edge: .top)
 
     var body: some View {
-        ScrollView(.vertical, showsIndicators: contentHeight > maxHeight) {
-            content
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                    if height > 0 {
-                        contentHeight = height
+        HStack(alignment: .top, spacing: 8) {
+            ScrollView(.vertical) {
+                content
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                        if height > 0 { contentHeight = height }
+                    }
+            }
+            .scrollIndicators(.hidden)
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top
+            } action: { _, value in
+                offset = value
+            }
+            .frame(height: contentHeight > 0 ? min(contentHeight, maxHeight) : nil)
+
+            if let onCopy {
+                CopyIconButton(action: onCopy)
+            }
+        }
+        .overlay(alignment: .trailing) {
+            if contentHeight > maxHeight {
+                ResultScrollBar(viewport: maxHeight, contentHeight: contentHeight, offset: offset) {
+                    position.scrollTo(y: $0)
+                }
+                // Center the hit area 10 pt from the card edge, inside its 22 pt margin.
+                .frame(width: 16)
+                .offset(x: 20)
+            }
+        }
+    }
+}
+
+private struct ResultScrollBar: View {
+    let viewport: CGFloat
+    let contentHeight: CGFloat
+    let offset: CGFloat
+    let scrollTo: (CGFloat) -> Void
+
+    @State private var hovered = false
+    @GestureState private var grabOffset: CGFloat?
+
+    var body: some View {
+        let active = hovered || grabOffset != nil
+        let range = contentHeight - viewport
+        let length = max(28, viewport * viewport / contentHeight)
+        let travel = viewport - length
+        let top = min(1, max(0, offset / range)) * travel
+
+        ZStack(alignment: .top) {
+            Capsule()
+                .fill(.primary.opacity(active ? 0.07 : 0))
+                .frame(width: 5)
+            Capsule()
+                .fill(.primary.opacity(active ? 0.48 : 0.24))
+                .frame(width: active ? 5 : 3, height: length)
+                .offset(y: top)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.easeOut(duration: 0.14), value: active)
+        .contentShape(Rectangle())
+        .onHover { hovered = $0 }
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .updating($grabOffset) { value, grab, _ in
+                    if grab == nil {
+                        let y = value.startLocation.y - top
+                        grab = (0...length).contains(y) ? y : length / 2
                     }
                 }
-        }
-        .frame(height: contentHeight > 0 ? min(contentHeight, maxHeight) : nil)
+                .onChanged { value in
+                    let y = value.location.y - (grabOffset ?? length / 2)
+                    scrollTo(min(1, max(0, y / travel)) * range)
+                }
+        )
+        .accessibilityHidden(true)
     }
 }
