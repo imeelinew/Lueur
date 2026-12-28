@@ -4,12 +4,6 @@ import SwiftUI
 private enum DockMetrics {
     static let diameter: CGFloat = 46
     static let spacing: CGFloat = 12
-
-    static func restingCenterX(for mode: LueurMode) -> CGFloat {
-        let modes = LueurMode.allCases
-        let index = modes.firstIndex(of: mode) ?? 0
-        return (CGFloat(index) - CGFloat(modes.count - 1) / 2) * (diameter + spacing)
-    }
 }
 
 struct LueurRootView: View {
@@ -18,8 +12,6 @@ struct LueurRootView: View {
     let onDragDelta: (CGSize) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dockWidth: CGFloat = 0
-    @State private var dockFrames: [LueurMode: CGRect] = [:]
     @Namespace private var glassNS
     @State private var lastDragTranslation: CGSize = .zero
     @State private var cardHeights: [LueurMode: CGFloat] = [:]
@@ -47,29 +39,33 @@ struct LueurRootView: View {
                     }
                 }
 
-            // Both branches keep the same centerline while SwiftUI inserts/removes the dock.
             ZStack(alignment: .top) {
                 VStack(spacing: 10) {
                     if let mode = displayedMode {
                         workspaceBar(for: mode)
-                            .transition(.asymmetric(
-                                insertion: reduceMotion ? .opacity : .offset(y: 17).combined(with: .opacity),
-                                removal: .opacity.animation(.easeOut(duration: 0.08))
-                            ))
+                            .id(state.workspaceSession)
+                            .transition(barTransition)
                         workspaceCard(for: mode)
+                            .id(state.workspaceSession)
+                            .transition(cardTransition)
                     }
                 }
                 .frame(width: cardWidth, alignment: .top)
 
-                if displayedMode == nil {
-                    GlassEffectContainer(spacing: 8) {
-                        dropletDock
-                    }
-                    .transition(.asymmetric(
-                        insertion: .opacity.animation(.easeOut(duration: 0.10).delay(reduceMotion ? 0 : 0.09)),
-                        removal: .opacity
-                    ))
+                // Keep one dock so a quick return reverses the same animation
+                // instead of reviving a departing glass union and its old focus.
+                let showDock = displayedMode == nil
+                GlassEffectContainer(spacing: 8) {
+                    dropletDock
                 }
+                .animation(dockAnimation(showing: showDock)) { dock in
+                    dock
+                        .scaleEffect(showDock || reduceMotion ? 1 : 0.88, anchor: .top)
+                        .offset(y: showDock || reduceMotion ? 0 : -10)
+                        .opacity(showDock ? 1 : 0)
+                }
+                .allowsHitTesting(showDock)
+                .accessibilityHidden(!showDock)
             }
             .frame(maxWidth: .infinity, alignment: .top)
             .overlay(alignment: .bottom) {
@@ -97,26 +93,52 @@ struct LueurRootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
+    // The bar sits just below the menu bar. Clear it first, then lift the
+    // card through that space without changing the editor's layout bounds.
+    private var barTransition: AnyTransition {
+        guard !reduceMotion else { return .opacity.animation(.linear(duration: 0.12)) }
+        let tuck = AnyTransition.scale(scale: 0.9)
+            .combined(with: .offset(y: -6))
+            .combined(with: .opacity)
+        return .asymmetric(
+            insertion: tuck.animation(.spring(response: 0.28, dampingFraction: 0.82).delay(0.10)),
+            removal: tuck.animation(.easeOut(duration: 0.10))
+        )
+    }
+
+    private var cardTransition: AnyTransition {
+        guard !reduceMotion else { return .opacity.animation(.linear(duration: 0.12)) }
+        let lift = AnyTransition.scale(scale: 0.76, anchor: .top)
+            .combined(with: .offset(y: -46))
+            .combined(with: .opacity)
+        return .asymmetric(
+            insertion: lift.animation(.spring(response: 0.36, dampingFraction: 0.82).delay(0.06)),
+            removal: lift.animation(.timingCurve(0.36, 0, 0.62, 1, duration: 0.22))
+        )
+    }
+
+    private func dockAnimation(showing: Bool) -> Animation {
+        if reduceMotion { return .linear(duration: 0.12) }
+        return showing
+            ? .spring(response: 0.30, dampingFraction: 0.76).delay(0.16)
+            : .easeOut(duration: 0.10)
+    }
+
     // MARK: - Four Liquid Glass Droplets (Word, Translate, Image, Live Caption)
 
     private var dropletDock: some View {
-        HStack(spacing: state.phase == .dock ? DockMetrics.spacing : -14) {
+        HStack(spacing: isVisible ? DockMetrics.spacing : -14) {
             ForEach(LueurMode.allCases) { mode in
                 let isFocused = state.focusedDockMode == mode
                 DropletButton(
                     mode: mode,
                     isFocused: isFocused,
-                    isMerged: state.phase != .dock,
+                    isMerged: !isVisible,
                     namespace: glassNS,
                     onTap: {
                         state.selectMode(mode)
                     }
                 )
-                .onGeometryChange(for: CGRect.self) { proxy in
-                    proxy.frame(in: .named("dropletDock"))
-                } action: { frame in
-                    if state.phase == .dock { dockFrames[mode] = frame }
-                }
                 .padding(.vertical, 4)
                 .contentShape(Rectangle())
                 .onHover { inside in
@@ -133,9 +155,7 @@ struct LueurRootView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { dockWidth = $0 }
-        .coordinateSpace(name: "dropletDock")
-        .animation(.spring(response: 0.38, dampingFraction: 0.78), value: state.phase == .dock)
+        .animation(.spring(response: 0.38, dampingFraction: 0.78), value: isVisible)
     }
 
     private func setDockHover(_ mode: LueurMode?) {
@@ -192,16 +212,7 @@ struct LueurRootView: View {
     private func workspaceCard(for activeMode: LueurMode) -> some View {
         let activeIndex = activeMode.workspaceIndex
         let deckSpring = Animation.spring(response: 0.30, dampingFraction: 0.86)
-        let source = dockFrames[state.morphOriginMode ?? activeMode]
         let cardHeight = cardHeights[activeMode].map { min($0, maxCardHeight) }
-        let reveal = CardReveal(
-            cardWidth: cardWidth,
-            cardHeight: cardHeight,
-            sourceWidth: source?.width ?? DockMetrics.diameter,
-            returnX: DockMetrics.restingCenterX(for: activeMode),
-            offsetX: (source?.midX ?? dockWidth / 2) - dockWidth / 2,
-            offsetY: (source?.minY ?? 12) - 46
-        )
 
         return ZStack(alignment: .topLeading) {
             ForEach(LueurMode.workspaceModes) { mode in
@@ -230,10 +241,10 @@ struct LueurRootView: View {
             height: cardHeight,
             alignment: .topLeading
         )
-        .clipped()
+        .clipShape(.rect(cornerRadius: 26))
+        .glassEffect(.regular, in: .rect(cornerRadius: 26))
         .animation(deckSpring, value: activeIndex)
         .animation(deckSpring, value: cardHeights[activeMode])
-        .transition(reveal.animation(reduceMotion ? nil : .spring(response: 0.39, dampingFraction: 0.85)))
     }
 
     @ViewBuilder
@@ -263,69 +274,6 @@ struct LueurRootView: View {
             .onEnded { _ in
                 lastDragTranslation = .zero
             }
-    }
-}
-
-// Animate the glass boundary while keeping the editor at its final layout width.
-private struct CardReveal: Transition {
-    let cardWidth: CGFloat
-    let cardHeight: CGFloat?
-    let sourceWidth: CGFloat
-    let returnX: CGFloat
-    let offsetX: CGFloat
-    let offsetY: CGFloat
-
-    func body(content: Content, phase: TransitionPhase) -> some View {
-        // Hover and keyboard focus widen the source. Returning always clears focus.
-        let returning = phase == .didDisappear
-        content
-            .opacity(returning ? 0 : 1)
-            .animation(.linear(duration: 0.035), value: returning)
-            .modifier(Surface(phaseValue: CGFloat(phase.value), reveal: self))
-    }
-
-    private struct Surface: ViewModifier, Animatable {
-        // Animate direction with distance. A separate Bool can stay frozen at
-        // its identity value while SwiftUI renders the outgoing view.
-        nonisolated var phaseValue: CGFloat
-        let reveal: CardReveal
-
-        nonisolated var animatableData: CGFloat {
-            get { phaseValue }
-            set { phaseValue = newValue }
-        }
-
-        func body(content: Content) -> some View {
-            let returning = phaseValue > 0
-            let remaining = min(1, abs(phaseValue))
-            let progress = 1 - remaining
-            let width = returning ? DockMetrics.diameter : reveal.sourceWidth
-            let x = returning ? reveal.returnX : reveal.offsetX
-            RevealLayout(progress: progress, sourceWidth: width) {
-                content
-            }
-            .clipShape(.rect(cornerRadius: 26))
-            .glassEffect(.regular, in: .rect(cornerRadius: 26))
-            // Keep the top edge fixed even when SwiftUI centers the outgoing view.
-            .frame(width: reveal.cardWidth, height: reveal.cardHeight, alignment: .top)
-            .offset(x: remaining * x, y: remaining * reveal.offsetY)
-
-        }
-    }
-}
-
-private struct RevealLayout: Layout {
-    let progress: CGFloat
-    let sourceWidth: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let size = subviews[0].sizeThatFits(proposal)
-        return CGSize(width: sourceWidth + (size.width - sourceWidth) * progress,
-                      height: DockMetrics.diameter + (size.height - DockMetrics.diameter) * progress)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews[0].place(at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top, proposal: proposal)
     }
 }
 

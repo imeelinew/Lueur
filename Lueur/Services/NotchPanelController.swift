@@ -162,7 +162,6 @@ final class NotchPanelController {
                 self.state.imageResult = nil
                 self.state.imageError = nil
                 self.state.lastExpandedMode = .image
-                self.state.morphOriginMode = .image
 
                 self.restorePanelAfterCapture(on: screen, targetPhase: .expanded(.image))
                 self.state.submitImageTranslation()

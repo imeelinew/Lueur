@@ -23,8 +23,8 @@ final class LueurState {
     var phase: Phase = .hidden
     /// Preserves the active workspace across dismiss/reopen so hiding the panel never discards user context.
     var lastExpandedMode: LueurMode? = nil
-    /// Identifies the dock button the card expands from or returns to.
-    var morphOriginMode: LueurMode? = nil
+    /// A new selection from the dock must not slide tabs in a still-departing workspace.
+    private(set) var workspaceSession = UUID()
     var hoveredMode: LueurMode? = nil
     var keyboardFocusedMode: LueurMode? = nil
     var isPinned: Bool = false
@@ -212,7 +212,7 @@ final class LueurState {
                 phase = .expanded(mode)
             }
         } else {
-            morphOriginMode = mode
+            workspaceSession = UUID()
             lastExpandedMode = mode
             withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
                 hoveredMode = nil
@@ -223,9 +223,6 @@ final class LueurState {
     }
 
     func returnToDock() {
-        if let current = activeMode {
-            morphOriginMode = current
-        }
         lastExpandedMode = nil
         isPinned = false
         onTogglePin?(false)
