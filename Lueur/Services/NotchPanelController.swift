@@ -107,8 +107,6 @@ final class NotchPanelController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in
             guard let self, self.dismissGeneration == generation, self.state.phase == .hidden else { return }
             self.panel?.orderOut(nil)
-            // Reusing the hidden hosting view can leave stale hover regions after the notch animation.
-            self.panel = nil
             if restorePreviousApp,
                NSApp.activationPolicy() != .regular,
                let previousApp = self.previousApp,
@@ -227,12 +225,17 @@ final class NotchPanelController {
     // MARK: - Panel Setup & Notch Geometry
 
     private func ensurePanelExists(on screen: NSScreen) {
-        if panel != nil { return }
-
         let topInset = topNotchOffset(for: screen)
+        if let host = panel?.contentView as? NSHostingView<LueurRootView>,
+           host.rootView.topAnchorInset == topInset { return }
         let rootView = LueurRootView(
             state: state,
             topAnchorInset: topInset,
+            pointerLocation: { [weak self] in
+                guard let panel = self?.panel else { return nil }
+                let point = panel.mouseLocationOutsideOfEventStream
+                return CGPoint(x: point.x, y: panel.frame.height - point.y)
+            },
             onDragDelta: { [weak self] delta in
                 self?.handleCardDrag(delta: delta)
             }

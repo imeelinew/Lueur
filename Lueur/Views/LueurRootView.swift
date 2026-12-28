@@ -9,10 +9,11 @@ private enum DockMetrics {
 struct LueurRootView: View {
     @Bindable var state: LueurState
     let topAnchorInset: CGFloat
+    let pointerLocation: () -> CGPoint?
     let onDragDelta: (CGSize) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var glassNS
+    @State private var dockFrames: [LueurMode: CGRect] = [:]
     @State private var lastDragTranslation: CGSize = .zero
     @State private var cardHeights: [LueurMode: CGFloat] = [:]
 
@@ -27,6 +28,8 @@ struct LueurRootView: View {
     private var displayedMode: LueurMode? {
         state.activeMode ?? (state.phase == .hidden ? state.lastExpandedMode : nil)
     }
+
+    private var hideWorkspace: Bool { !isVisible && displayedMode != nil }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -52,20 +55,9 @@ struct LueurRootView: View {
                 }
                 .frame(width: cardWidth, alignment: .top)
 
-                // Keep one dock so a quick return reverses the same animation
-                // instead of reviving a departing glass union and its old focus.
-                let showDock = displayedMode == nil
-                GlassEffectContainer(spacing: 8) {
-                    dropletDock
-                }
-                .animation(dockAnimation(showing: showDock)) { dock in
-                    dock
-                        .scaleEffect(showDock || reduceMotion ? 1 : 0.88, anchor: .top)
-                        .offset(y: showDock || reduceMotion ? 0 : -10)
-                        .opacity(showDock ? 1 : 0)
-                }
-                .allowsHitTesting(showDock)
-                .accessibilityHidden(!showDock)
+                dropletDock
+                    .allowsHitTesting(state.phase == .dock)
+                    .accessibilityHidden(state.phase != .dock)
             }
             .frame(maxWidth: .infinity, alignment: .top)
             .overlay(alignment: .bottom) {
@@ -85,10 +77,10 @@ struct LueurRootView: View {
                 }
             }
             .padding(.top, topAnchorInset)
-            .offset(y: isVisible ? 0 : -44)
-            .scaleEffect(isVisible ? 1.0 : 0.64, anchor: .top)
-            .opacity(isVisible ? 1.0 : 0.0)
-            .animation(.spring(response: 0.38, dampingFraction: 0.80), value: isVisible)
+            .offset(y: hideWorkspace ? -44 : 0)
+            .scaleEffect(hideWorkspace ? 0.64 : 1, anchor: .top)
+            .opacity(hideWorkspace ? 0 : 1)
+            .animation(.spring(response: 0.38, dampingFraction: 0.80), value: hideWorkspace)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
@@ -127,35 +119,67 @@ struct LueurRootView: View {
     // MARK: - Four Liquid Glass Droplets (Word, Translate, Image, Live Caption)
 
     private var dropletDock: some View {
-        HStack(spacing: isVisible ? DockMetrics.spacing : -14) {
-            ForEach(LueurMode.allCases) { mode in
-                let isFocused = state.focusedDockMode == mode
-                DropletButton(
-                    mode: mode,
-                    isFocused: isFocused,
-                    isMerged: !isVisible,
-                    namespace: glassNS,
-                    onTap: {
-                        state.selectMode(mode)
-                    }
-                )
+        let modes = LueurMode.allCases
+        let middle = Double(modes.count - 1) / 2
+        let showDock = displayedMode == nil
+        return HStack(spacing: DockMetrics.spacing) {
+            ForEach(Array(modes.enumerated()), id: \.element) { index, mode in
+                let distance = abs(Double(index) - middle)
+                let focused = state.focusedDockMode == mode
+                DropletButton(mode: mode, isFocused: focused) {
+                    state.selectMode(mode)
+                }
+                .animation(dockAnimation(showing: showDock)) { button in
+                    button
+                        .scaleEffect(showDock || reduceMotion ? 1 : 0.88, anchor: .top)
+                        .offset(y: showDock || reduceMotion ? 0 : -10)
+                        .opacity(showDock ? 1 : 0)
+                }
+                .animation(popAnimation(distance: distance)) { button in
+                    button
+                        .scaleEffect(isVisible || reduceMotion ? 1 : 0.68)
+                        .offset(y: isVisible || reduceMotion ? 0 : -29)
+                        .opacity(isVisible ? 1 : 0)
+                }
                 .padding(.vertical, 4)
-                .contentShape(Rectangle())
-                .onHover { inside in
-                    if inside {
-                        setDockHover(mode)
-                    }
+                .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .global)
+                } action: { frame in
+                    dockFrames[mode] = frame
                 }
             }
         }
-        .contentShape(Rectangle())
-        .onHover { inside in
-            if !inside { setDockHover(nil) }
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
-        .animation(.spring(response: 0.38, dampingFraction: 0.78), value: isVisible)
+        .contentShape(Rectangle())
+        // Listen on a stationary row. Resizing a capsule cannot generate
+        // another enter event, and a stationary pointer needs no mouse move.
+        .onContinuousHover(coordinateSpace: .global) { phase in
+            guard case .active(let point) = phase else { return setDockHover(nil) }
+            updateDockHover(at: point)
+        }
+        .onChange(of: state.phase, initial: true) { _, phase in
+            if phase == .dock, let point = pointerLocation() {
+                updateDockHover(at: point)
+            }
+        }
+        .padding(.vertical, 8)
+    }
+
+    private func updateDockHover(at point: CGPoint) {
+        if let mode = LueurMode.allCases.first(where: { dockFrames[$0]?.contains(point) == true }) {
+            setDockHover(mode)
+        } else if !dockFrames.values.contains(where: {
+            $0.insetBy(dx: -DockMetrics.spacing / 2, dy: 0).contains(point)
+        }) {
+            setDockHover(nil)
+        }
+    }
+
+    private func popAnimation(distance: Double) -> Animation {
+        if reduceMotion { return .linear(duration: 0.12) }
+        return isVisible
+            ? .spring(response: 0.34, dampingFraction: 0.74).delay(distance * 0.035)
+            : .easeIn(duration: 0.17)
     }
 
     private func setDockHover(_ mode: LueurMode?) {
@@ -468,8 +492,6 @@ private struct DropletPressButtonStyle: ButtonStyle {
 private struct DropletButton: View {
     let mode: LueurMode
     let isFocused: Bool
-    let isMerged: Bool
-    let namespace: Namespace.ID
     let onTap: () -> Void
 
     var body: some View {
@@ -498,7 +520,5 @@ private struct DropletButton: View {
                 : .regular.interactive(),
             in: Capsule()
         )
-        .glassEffectID(mode.id, in: namespace)
-        .glassEffectUnion(id: isMerged ? "notch-origin" : mode.id, namespace: namespace)
     }
 }
