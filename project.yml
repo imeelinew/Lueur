@@ -41,7 +41,7 @@ targets:
           - "$(inherited)"
           - "@executable_path/../Frameworks"
         SWIFT_EMIT_LOC_STRINGS: YES
-    postCompileScripts:
+    postBuildScripts:
       - name: Sync Build Number from Git
         basedOnDependencyAnalysis: false
         script: |
