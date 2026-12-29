@@ -5,34 +5,46 @@ import SwiftUI
 
 struct TargetLanguagePicker: View {
     let state: LueurState
-    let selected: LueurLanguage?
-    let onSelect: @MainActor (LueurLanguage?) -> Void
+    let selected: LueurLanguage
+    let onSelect: @MainActor (LueurLanguage) -> Void
 
     @State private var isHovered = false
-
-    private var pairLabel: String {
-        Copy.format(.modeLanguagePair, state.nativeLanguage.displayName, state.foreignLanguage.displayName)
-    }
 
     var body: some View {
         Menu {
             Picker(Copy.text(.modeActionTargetLanguage), selection: Binding(get: { selected }, set: onSelect)) {
-                Text(pairLabel).tag(nil as LueurLanguage?)
-                Divider()
                 ForEach(state.orderedTargetLanguages) { language in
-                    Text(Copy.format(.modeFixedLanguage, language.displayName)).tag(Optional(language))
+                    Text(language.displayName).tag(language)
                 }
             }
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
-            Text(selected.map { Copy.format(.modeFixedLanguage, $0.displayName) } ?? pairLabel)
-                .font(.system(size: 12))
-                .foregroundStyle(.primary.opacity(isHovered ? 0.96 : 0.80))
+            HStack(spacing: 5) {
+                Image(systemName: "globe")
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundStyle(.secondary)
+                Text(selected.displayName)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 8.5, weight: .semibold))
+                    .foregroundStyle(isHovered ? .secondary : .tertiary)
+                    .padding(.leading, 1)
+            }
+            .font(.system(size: 12))
+            .foregroundStyle(.primary.opacity(isHovered ? 0.96 : 0.78))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(.primary.opacity(isHovered ? 0.065 : 0))
+            )
+            .contentShape(Capsule(style: .continuous))
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
+        .padding(.leading, -8)
         .onHover { hovering in
             withAnimation(.easeOut(duration: 0.14)) {
                 isHovered = hovering
@@ -40,7 +52,7 @@ struct TargetLanguagePicker: View {
         }
         .help(Text(Copy.text(.modeActionTargetLanguage)))
         .accessibilityLabel(Text(Copy.text(.modeActionTargetLanguage)))
-        .accessibilityValue(Text(selected?.displayName ?? pairLabel))
+        .accessibilityValue(Text(selected.displayName))
     }
 }
 
@@ -57,7 +69,7 @@ struct WordModeView: View {
             HStack(spacing: 8) {
                 TargetLanguagePicker(
                     state: state,
-                    selected: state.wordTargetLanguage,
+                    selected: state.resolvedTarget(for: state.wordTargetLanguage),
                     onSelect: { state.setWordTarget($0) }
                 )
 
@@ -237,7 +249,7 @@ struct TranslateModeView: View {
             HStack(spacing: 8) {
                 TargetLanguagePicker(
                     state: state,
-                    selected: state.translateTargetLanguage,
+                    selected: state.resolvedTarget(for: state.translateTargetLanguage),
                     onSelect: { state.setTranslateTarget($0) }
                 )
 
@@ -342,7 +354,7 @@ struct ImageModeView: View {
             HStack(spacing: 8) {
                 TargetLanguagePicker(
                     state: state,
-                    selected: state.imageTargetLanguage,
+                    selected: state.resolvedTarget(for: state.imageTargetLanguage),
                     onSelect: { state.setImageTarget($0) }
                 )
 

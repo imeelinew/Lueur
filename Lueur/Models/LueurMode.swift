@@ -51,9 +51,6 @@ enum LueurLanguage: String, CaseIterable, Identifiable, Hashable, Sendable {
     case ko = "ko"
     case de = "de"
 
-    static let nativeChoices: [LueurLanguage] = [.zhHans, .zhHant, .ja, .en]
-    static let foreignChoices: [LueurLanguage] = [.en, .ja, .fr, .ko, .de, .zhHans]
-
     var id: String { rawValue }
 
     var displayName: String {
@@ -72,22 +69,6 @@ enum LueurLanguage: String, CaseIterable, Identifiable, Hashable, Sendable {
     var shortLabel: String { displayName }
 
     var llmCode: String { rawValue }
-    var defaultForeignLanguage: Self { self == .en ? .zhHans : .en }
-}
-
-/// A snapshot of the direction at submission time, also used to distinguish cache entries.
-enum TranslationTarget: Hashable, Sendable {
-    case fixed(LueurLanguage)
-    case pair(native: LueurLanguage, foreign: LueurLanguage)
-
-    var requestFields: [String: String] {
-        switch self {
-        case .fixed(let language):
-            ["target_lang": language.llmCode]
-        case .pair(let native, let foreign):
-            ["target_lang": "auto", "native_lang": native.llmCode, "foreign_lang": foreign.llmCode]
-        }
-    }
 }
 
 // MARK: - Optical Symbol Glyphs

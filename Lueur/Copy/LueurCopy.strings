@@ -26,8 +26,6 @@
 "mode.action.pin" = "置顶";
 "mode.action.unpin" = "取消置顶";
 "mode.action.target_language" = "目标语言";
-"mode.language_pair" = "%@ ⇄ %@";
-"mode.fixed_language" = "→ %@";
 "mode.action.clear" = "清空";
 "mode.action.copy" = "复制";
 "mode.action.recapture" = "重新截图";
@@ -61,8 +59,7 @@
 
 /* Settings General */
 "settings.section.language" = "语言";
-"settings.native_language" = "母语";
-"settings.default_foreign_language" = "默认外语";
+"settings.default_target_language" = "默认目标语言";
 
 /* Settings Appearance */
 "settings.section.color_scheme" = "主题";

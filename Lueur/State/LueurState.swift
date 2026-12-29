@@ -29,18 +29,11 @@ final class LueurState {
     var keyboardFocusedMode: LueurMode? = nil
     var isPinned: Bool = false
 
-    // Default language & appearance preferences
-    var nativeLanguage: LueurLanguage {
+    // Default target language & appearance preferences
+    var defaultTargetLanguage: LueurLanguage {
         didSet {
-            UserDefaults.standard.set(nativeLanguage.rawValue, forKey: Keys.nativeLanguage)
-            if nativeLanguage == foreignLanguage {
-                foreignLanguage = LueurLanguage.foreignChoices.contains(oldValue) && oldValue != nativeLanguage
-                    ? oldValue : nativeLanguage.defaultForeignLanguage
-            }
+            UserDefaults.standard.set(defaultTargetLanguage.rawValue, forKey: Keys.defaultTargetLanguage)
         }
-    }
-    var foreignLanguage: LueurLanguage {
-        didSet { UserDefaults.standard.set(foreignLanguage.rawValue, forKey: Keys.foreignLanguage) }
     }
     var appearance: AppAppearance {
         didSet {
@@ -102,14 +95,13 @@ final class LueurState {
     @ObservationIgnored private var imageRequestID: UInt64 = 0
     @ObservationIgnored private var connectionRequestID: UInt64 = 0
     private struct TranslationCacheKey: Hashable {
-        let target: TranslationTarget
+        let target: LueurLanguage
         let text: String
     }
     @ObservationIgnored private var translateCache: [TranslationCacheKey: TranslateResult] = [:]
 
     private enum Keys {
-        static let nativeLanguage = "Lueur.NativeLanguage"
-        static let foreignLanguage = "Lueur.ForeignLanguage"
+        static let defaultTargetLanguage = "Lueur.DefaultTargetLanguage"
         static let appearance = "Lueur.Appearance"
         static let llmBaseURL = "Lueur.LLMBaseURL"
         static let llmAPIKey = "Lueur.LLMAPIKey"
@@ -124,13 +116,8 @@ final class LueurState {
 
     init() {
         let defaults = UserDefaults.standard
-        let savedNative = defaults.string(forKey: Keys.nativeLanguage)
+        self.defaultTargetLanguage = defaults.string(forKey: Keys.defaultTargetLanguage)
             .flatMap(LueurLanguage.init(rawValue:)) ?? .zhHans
-        let savedForeign = defaults.string(forKey: Keys.foreignLanguage)
-            .flatMap(LueurLanguage.init(rawValue:)) ?? .en
-
-        self.nativeLanguage = savedNative
-        self.foreignLanguage = savedForeign == savedNative ? savedNative.defaultForeignLanguage : savedForeign
 
         self.appearance = defaults.string(forKey: Keys.appearance)
             .flatMap(AppAppearance.init(rawValue:)) ?? .system
@@ -163,21 +150,18 @@ final class LueurState {
         lastExpandedMode.map { .expanded($0) } ?? .dock
     }
 
-    /// Places the user's native & default foreign language first for fast one-click selection.
+    /// Places the default target language first for fast one-click selection.
     var orderedTargetLanguages: [LueurLanguage] {
-        var result: [LueurLanguage] = [nativeLanguage]
-        if !result.contains(foreignLanguage) {
-            result.append(foreignLanguage)
-        }
+        var result: [LueurLanguage] = [defaultTargetLanguage]
         for lang in LueurLanguage.allCases where !result.contains(lang) {
             result.append(lang)
         }
         return result
     }
 
-    /// A nil selection follows the current language pair. Explicit targets stay fixed.
-    func translationTarget(for selection: LueurLanguage?) -> TranslationTarget {
-        selection.map(TranslationTarget.fixed) ?? .pair(native: nativeLanguage, foreign: foreignLanguage)
+    /// A nil per-mode override follows the default target language from Settings.
+    func resolvedTarget(for selection: LueurLanguage?) -> LueurLanguage {
+        selection ?? defaultTargetLanguage
     }
 
     private static func isCancellation(_ error: Error) -> Bool {
@@ -237,8 +221,8 @@ final class LueurState {
 
     // MARK: - Target Language Selection
 
-    func setWordTarget(_ language: LueurLanguage?) {
-        guard language != wordTargetLanguage else { return }
+    func setWordTarget(_ language: LueurLanguage) {
+        guard language != resolvedTarget(for: wordTargetLanguage) else { return }
         withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
             wordTargetLanguage = language
         }
@@ -247,8 +231,8 @@ final class LueurState {
         }
     }
 
-    func setTranslateTarget(_ language: LueurLanguage?) {
-        guard language != translateTargetLanguage else { return }
+    func setTranslateTarget(_ language: LueurLanguage) {
+        guard language != resolvedTarget(for: translateTargetLanguage) else { return }
         withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
             translateTargetLanguage = language
         }
@@ -257,8 +241,8 @@ final class LueurState {
         }
     }
 
-    func setImageTarget(_ language: LueurLanguage?) {
-        guard language != imageTargetLanguage else { return }
+    func setImageTarget(_ language: LueurLanguage) {
+        guard language != resolvedTarget(for: imageTargetLanguage) else { return }
         withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
             imageTargetLanguage = language
         }
@@ -282,7 +266,7 @@ final class LueurState {
         wordError = nil
         isWordLoading = true
 
-        let target = translationTarget(for: wordTargetLanguage)
+        let target = resolvedTarget(for: wordTargetLanguage)
         let config = llmConfiguration
 
         wordTask = Task { [weak self] in
@@ -328,7 +312,7 @@ final class LueurState {
             return
         }
 
-        let target = translationTarget(for: translateTargetLanguage)
+        let target = resolvedTarget(for: translateTargetLanguage)
         let cacheKey = TranslationCacheKey(target: target, text: trimmed)
 
         if let cached = translateCache[cacheKey] {
@@ -394,7 +378,7 @@ final class LueurState {
         imageError = nil
         isImageLoading = true
 
-        let target = translationTarget(for: imageTargetLanguage)
+        let target = resolvedTarget(for: imageTargetLanguage)
         let config = llmConfiguration
 
         imageTask = Task { [weak self] in

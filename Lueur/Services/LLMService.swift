@@ -96,14 +96,15 @@ final class LLMService: Sendable {
 
     func lookupWord(
         query: String,
-        target: TranslationTarget,
+        target: LueurLanguage,
         config: LLMConfiguration
     ) async throws -> WordResult {
         guard config.isConfigured else { throw LLMServiceError.notConfigured }
-        let systemPrompt = translationPrompt("word_lookup", target: target)
-        var payload = target.requestFields
-        payload["query"] = query
-        let userContent = encodeJSONPayload(payload)
+        let systemPrompt = prompts["word_lookup"] ?? Copy.empty
+        let userContent = encodeJSONPayload([
+            "query": query,
+            "target_lang": target.llmCode,
+        ])
         let raw = try await sendTextCompletion(
             config: config,
             systemPrompt: systemPrompt,
@@ -125,13 +126,15 @@ final class LLMService: Sendable {
 
     func translateText(
         text: String,
-        target: TranslationTarget,
+        target: LueurLanguage,
         config: LLMConfiguration
     ) async throws -> TranslateResult {
         guard config.isConfigured else { throw LLMServiceError.notConfigured }
-        let systemPrompt = translationPrompt("translate", target: target)
-        var payload = target.requestFields
-        payload["text"] = text
+        let systemPrompt = prompts["translate"] ?? Copy.empty
+        let payload = [
+            "text": text,
+            "target_lang": target.llmCode,
+        ]
         let raw = try await sendTextCompletion(
             config: config,
             systemPrompt: systemPrompt,
@@ -145,15 +148,15 @@ final class LLMService: Sendable {
 
     func translateImage(
         image: NSImage,
-        target: TranslationTarget,
+        target: LueurLanguage,
         config: LLMConfiguration
     ) async throws -> ImageTranslationResult {
         guard config.isConfigured else { throw LLMServiceError.notConfigured }
         guard let dataURL = encodeImageAsJPEGDataURL(image) else {
             throw LLMServiceError.emptyResponse
         }
-        let systemPrompt = translationPrompt("translate_image", target: target)
-        let instruction = encodeJSONPayload(target.requestFields)
+        let systemPrompt = prompts["translate_image"] ?? Copy.empty
+        let instruction = encodeJSONPayload(["target_lang": target.llmCode])
 
         let requestBody = VisionChatRequest(
             model: config.model.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -268,12 +271,6 @@ final class LLMService: Sendable {
     }
 
     // MARK: - JSON & Resource Helpers
-
-    private func translationPrompt(_ key: String, target: TranslationTarget) -> String {
-        let prompt = prompts[key] ?? Copy.empty
-        guard case .pair = target, let rule = prompts["language_pair"] else { return prompt }
-        return rule + "\n" + prompt
-    }
 
     private static func loadPrompts() -> [String: String] {
         guard let url = Bundle.main.url(

@@ -6,20 +6,9 @@ struct GeneralSettingsView: View {
     var body: some View {
         PreferencesForm {
             Section(Copy.text(.settingsSectionLanguage)) {
-                PreferencesRow(label: Copy.text(.settingsNativeLanguage)) {
-                    Picker(Copy.text(.settingsNativeLanguage), selection: $state.nativeLanguage) {
-                        ForEach(LueurLanguage.nativeChoices) { language in
-                            Text(language.displayName).tag(language)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .fixedSize()
-                }
-
-                PreferencesRow(label: Copy.text(.settingsDefaultForeignLanguage)) {
-                    Picker(Copy.text(.settingsDefaultForeignLanguage), selection: $state.foreignLanguage) {
-                        ForEach(LueurLanguage.foreignChoices.filter { $0 != state.nativeLanguage }) { language in
+                PreferencesRow(label: Copy.text(.settingsDefaultTargetLanguage)) {
+                    Picker(Copy.text(.settingsDefaultTargetLanguage), selection: $state.defaultTargetLanguage) {
+                        ForEach(LueurLanguage.allCases) { language in
                             Text(language.displayName).tag(language)
                         }
                     }

@@ -61,8 +61,7 @@ enum SettingsTab: Int, CaseIterable, Hashable, Identifiable, Sendable {
         case .general:
             return [
                 Copy.text(.settingsSectionLanguage),
-                Copy.text(.settingsNativeLanguage),
-                Copy.text(.settingsDefaultForeignLanguage),
+                Copy.text(.settingsDefaultTargetLanguage),
             ]
         case .appearance:
             return [
