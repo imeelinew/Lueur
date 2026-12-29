@@ -3,6 +3,7 @@
 
 /* Menu Bar & Main Menu */
 "menubar.settings" = "设置…";
+"menubar.check_for_updates" = "检查更新…";
 "menubar.quit" = "退出 Lueur";
 "menu.edit" = "编辑";
 "menu.undo" = "撤销";
@@ -93,6 +94,10 @@
 /* Settings About */
 "settings.version_format" = "版本 %@";
 "settings.about.tagline" = "桌面查词与翻译工具";
+"settings.section.updates" = "软件更新";
+"settings.updates.auto_check" = "自动检查更新";
+"settings.updates.check_now" = "手动检查";
+"settings.updates.check_action" = "检查更新…";
 
 /* Languages (Native Endonyms) */
 "language.zh_hans.name" = "简体中文";

@@ -88,6 +88,9 @@ enum SettingsTab: Int, CaseIterable, Hashable, Identifiable, Sendable {
             return [
                 Copy.text(.appName),
                 Copy.text(.settingsAboutTagline),
+                Copy.text(.settingsSectionUpdates),
+                Copy.text(.settingsUpdatesAutoCheck),
+                Copy.text(.settingsUpdatesCheckAction),
             ]
         }
     }

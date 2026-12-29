@@ -45,11 +45,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private static let autosaveName = "LueurSettingsWindowV1"
 
     private let state: LueurState
+    private let updateController: UpdateController
     private let navigation = SettingsNavigationModel()
     private var window: NSWindow?
 
-    init(state: LueurState) {
+    init(state: LueurState, updateController: UpdateController) {
         self.state = state
+        self.updateController = updateController
         super.init()
     }
 
@@ -80,7 +82,11 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     private func makeWindow() {
-        let root = SettingsRootView(navigation: navigation, state: state)
+        let root = SettingsRootView(
+            navigation: navigation,
+            state: state,
+            updateController: updateController
+        )
         let hosting = NSHostingController(rootView: root)
         hosting.sizingOptions = []
 
@@ -164,6 +170,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 private struct SettingsRootView: View {
     @Bindable var navigation: SettingsNavigationModel
     @Bindable var state: LueurState
+    @Bindable var updateController: UpdateController
 
     var body: some View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
@@ -296,7 +303,7 @@ private struct SettingsRootView: View {
         case .shortcuts:
             ShortcutsSettingsView()
         case .about:
-            AboutSettingsView()
+            AboutSettingsView(updateController: updateController)
         }
     }
 }

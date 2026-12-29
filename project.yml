@@ -5,6 +5,10 @@ options:
     macOS: "26.0"
   xcodeVersion: "26.0"
   createIntermediateGroups: true
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.11.1
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -22,16 +26,30 @@ targets:
       - path: Lueur.icon
         type: file
         buildPhase: resources
+    dependencies:
+      - package: Sparkle
     settings:
       base:
         INFOPLIST_FILE: Lueur/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.eli.lueur
         PRODUCT_NAME: Lueur
+        MARKETING_VERSION: "2026.12.1"
+        CURRENT_PROJECT_VERSION: "36"
         ASSETCATALOG_COMPILER_APPICON_NAME: Lueur
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         LD_RUNPATH_SEARCH_PATHS:
           - "$(inherited)"
           - "@executable_path/../Frameworks"
         SWIFT_EMIT_LOC_STRINGS: YES
+    postCompileScripts:
+      - name: Sync Build Number from Git
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "${LUEUR_SKIP_GIT_BUILD_VERSION:-0}" != "1" ] && command -v git >/dev/null 2>&1; then
+            if count=$(git -C "${SRCROOT}" rev-list --count HEAD 2>/dev/null) && [ -n "$count" ]; then
+              /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${count}" "${TARGET_BUILD_DIR}/${INFOPLIST_PATH}"
+            fi
+          fi
     scheme:
       gatherCoverageData: false
       testTargets:

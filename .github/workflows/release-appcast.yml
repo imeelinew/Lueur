@@ -1,0 +1,128 @@
+name: Publish Sparkle Appcast
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish in appcast (e.g. v2026.12.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sparkle-appcast
+  cancel-in-progress: false
+
+env:
+  SPARKLE_TOOLS_SHA256: "d1ab0b72bb04127d1bc3c530a65521a69399149c772d18937e4b5a18a73ade98"
+
+jobs:
+  update-appcast:
+    runs-on: macos-15
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Resolve release tag
+        id: release
+        env:
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="${EVENT_TAG:-$INPUT_TAG}"
+          if [[ -z "$tag" ]]; then
+            echo "Could not determine release tag" >&2
+            exit 1
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+      - name: Download release archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/archives"
+          gh release download "$RELEASE_TAG" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --pattern '*.zip' \
+            --dir "$RUNNER_TEMP/archives"
+
+          zips=("$RUNNER_TEMP/archives"/*.zip)
+          if [[ ! -e "${zips[0]}" || ${#zips[@]} -ne 1 ]]; then
+            echo "Expected exactly one ZIP asset on release ${RELEASE_TAG}" >&2
+            ls -la "$RUNNER_TEMP/archives" >&2
+            exit 1
+          fi
+
+      - name: Download and verify pinned Sparkle tools
+        run: |
+          set -euo pipefail
+          sparkle_version=$(ruby -e '
+            text = File.read("project.yml")
+            if text =~ /^packages:\s*\n(?:[ \t].*\n)*?^[ \t]+Sparkle:\s*\n(?:[ \t]+.*\n)*?^[ \t]+exactVersion:\s*([0-9]+\.[0-9]+\.[0-9]+)\s*$/
+              puts $1
+            else
+              warn "Could not find pinned Sparkle exactVersion in project.yml"
+              exit 1
+            end
+          ')
+
+          mkdir -p "$RUNNER_TEMP/sparkle"
+          archive="$RUNNER_TEMP/sparkle/Sparkle-${sparkle_version}.tar.xz"
+          curl -fsSL -o "$archive" \
+            "https://github.com/sparkle-project/Sparkle/releases/download/${sparkle_version}/Sparkle-${sparkle_version}.tar.xz"
+          echo "${SPARKLE_TOOLS_SHA256}  ${archive}" | shasum -a 256 -c -
+          tar -xf "$archive" -C "$RUNNER_TEMP/sparkle" bin/generate_appcast
+
+      - name: Generate signed appcast
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${SPARKLE_PRIVATE_KEY}" ]]; then
+            echo "Missing SPARKLE_PRIVATE_KEY secret" >&2
+            exit 1
+          fi
+
+          if [[ -f docs/appcast.xml ]]; then
+            cp docs/appcast.xml "$RUNNER_TEMP/archives/appcast.xml"
+          fi
+
+          printf '%s\n' "$SPARKLE_PRIVATE_KEY" | "$RUNNER_TEMP/sparkle/bin/generate_appcast" \
+            --ed-key-file - \
+            --download-url-prefix "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/" \
+            --link "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}" \
+            -o "$RUNNER_TEMP/archives/appcast.xml" \
+            "$RUNNER_TEMP/archives"
+
+          xmllint --noout "$RUNNER_TEMP/archives/appcast.xml"
+          grep -q 'sparkle:edSignature=' "$RUNNER_TEMP/archives/appcast.xml"
+
+          mkdir -p docs
+          cp "$RUNNER_TEMP/archives/appcast.xml" docs/appcast.xml
+          touch docs/.nojekyll
+
+      - name: Commit and push updated appcast
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/appcast.xml docs/.nojekyll
+          if git diff --cached --quiet; then
+            echo "Appcast unchanged"
+            exit 0
+          fi
+          git commit -m "Update Sparkle appcast for ${RELEASE_TAG}"
+          git push origin HEAD:main

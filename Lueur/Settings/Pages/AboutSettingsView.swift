@@ -4,8 +4,10 @@ import SwiftUI
 struct AboutSettingsView: View {
     private static let infoShortVersionKey = "CFBundleShortVersionString"
     private static let infoBuildVersionKey = "CFBundleVersion"
-    private static let fallbackShortVersion = "0.2.0"
-    private static let fallbackBuildVersion = "2"
+    private static let fallbackShortVersion = "-"
+    private static let fallbackBuildVersion = "0"
+
+    @Bindable var updateController: UpdateController
 
     private var versionString: String {
         let short = Bundle.main.object(forInfoDictionaryKey: Self.infoShortVersionKey) as? String
@@ -39,6 +41,20 @@ struct AboutSettingsView: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.vertical, 4)
+            }
+
+            Section(Copy.text(.settingsSectionUpdates)) {
+                SettingsToggleRow(
+                    title: Copy.text(.settingsUpdatesAutoCheck),
+                    isOn: $updateController.automaticallyChecksForUpdates
+                )
+
+                PreferencesRow(label: Copy.text(.settingsUpdatesCheckNow)) {
+                    Button(Copy.text(.settingsUpdatesCheckAction)) {
+                        updateController.checkForUpdates()
+                    }
+                    .disabled(!updateController.canCheckForUpdates)
+                }
             }
         }
     }

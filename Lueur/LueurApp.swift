@@ -13,10 +13,14 @@ struct LueurApp: App {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     let state = LueurState()
+    let updateController = UpdateController()
     lazy var controller = NotchPanelController(state: state)
-    lazy var settingsWindowController = SettingsWindowController(state: state)
+    lazy var settingsWindowController = SettingsWindowController(
+        state: state,
+        updateController: updateController
+    )
 
     private var statusItem: NSStatusItem?
     private var contextMenu: NSMenu?
@@ -59,6 +63,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         )
         settingsItem.target = self
         appMenu.addItem(settingsItem)
+        let checkForUpdatesItem = NSMenuItem(
+            title: Copy.text(.menubarCheckForUpdates),
+            action: #selector(handleCheckForUpdatesMenuItem),
+            keyEquivalent: Copy.empty
+        )
+        checkForUpdatesItem.target = self
+        appMenu.addItem(checkForUpdatesItem)
         appMenu.addItem(.separator())
         let quitItem = NSMenuItem(
             title: Copy.text(.menubarQuit),
@@ -147,6 +158,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsItem.target = self
         menu.addItem(settingsItem)
 
+        let checkForUpdatesItem = NSMenuItem(
+            title: Copy.text(.menubarCheckForUpdates),
+            action: #selector(handleCheckForUpdatesMenuItem),
+            keyEquivalent: Copy.empty
+        )
+        checkForUpdatesItem.target = self
+        menu.addItem(checkForUpdatesItem)
+
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(
@@ -186,6 +205,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func handleOpenSettingsMenuItem() {
         openSettings(tab: nil)
+    }
+
+    @objc private func handleCheckForUpdatesMenuItem() {
+        updateController.checkForUpdates()
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(handleCheckForUpdatesMenuItem) {
+            return updateController.canCheckForUpdates
+        }
+        return true
     }
 
     func openSettings(tab: SettingsTab? = nil) {

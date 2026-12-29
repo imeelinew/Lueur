@@ -9,6 +9,7 @@ enum CopyKey: String, CaseIterable, Sendable {
 
     // Menu Bar & Main Menu
     case menubarSettings = "menubar.settings"
+    case menubarCheckForUpdates = "menubar.check_for_updates"
     case menubarQuit = "menubar.quit"
     case menuEdit = "menu.edit"
     case menuUndo = "menu.undo"
@@ -99,6 +100,10 @@ enum CopyKey: String, CaseIterable, Sendable {
     // Settings About
     case settingsVersionFormat = "settings.version_format"
     case settingsAboutTagline = "settings.about.tagline"
+    case settingsSectionUpdates = "settings.section.updates"
+    case settingsUpdatesAutoCheck = "settings.updates.auto_check"
+    case settingsUpdatesCheckNow = "settings.updates.check_now"
+    case settingsUpdatesCheckAction = "settings.updates.check_action"
 
     // Languages (Native Endonyms)
     case languageZhHansName = "language.zh_hans.name"
