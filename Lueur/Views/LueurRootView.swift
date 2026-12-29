@@ -79,7 +79,6 @@ struct LueurRootView: View {
             }
             .padding(.top, topAnchorInset)
             .offset(y: hideWorkspace ? -44 : 0)
-            .scaleEffect(hideWorkspace ? 0.64 : 1, anchor: .top)
             .opacity(hideWorkspace ? 0 : 1)
             .animation(.spring(response: 0.38, dampingFraction: 0.80), value: hideWorkspace)
         }
@@ -99,10 +98,11 @@ struct LueurRootView: View {
         )
     }
 
+    // Scaling selectable text can leave a blurry backing layer after the spring settles.
+    // Keep both card insertion and workspace restoration at native scale.
     private var cardTransition: AnyTransition {
         guard !reduceMotion else { return .opacity.animation(.linear(duration: 0.12)) }
-        let lift = AnyTransition.scale(scale: 0.76, anchor: .top)
-            .combined(with: .offset(y: -46))
+        let lift = AnyTransition.offset(y: -46)
             .combined(with: .opacity)
         return .asymmetric(
             insertion: lift.animation(.spring(response: 0.36, dampingFraction: 0.82).delay(0.06)),
