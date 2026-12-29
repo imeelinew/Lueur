@@ -84,10 +84,8 @@
 "settings.updates.action.later" = "稍后";
 "settings.updates.action.relaunch_now" = "立即重启";
 "settings.updates.action.try_again" = "重试";
-"settings.updates.auto_updates" = "自动更新";
-"settings.updates.auto_summary.off" = "关闭";
-"settings.updates.auto_summary.check_only" = "仅检查";
-"settings.updates.auto_summary.download" = "自动下载";
+"settings.updates.channel" = "发布渠道";
+"settings.updates.channel.stable" = "稳定版";
 "settings.updates.options.accessibility" = "自动更新选项";
 "settings.updates.auto_check" = "自动检查更新";
 "settings.updates.auto_download" = "有可用更新时自动下载";

@@ -41,17 +41,22 @@ struct GeneralSettingsView: View {
 
                     Divider()
 
-                    // Row 2: Automatic updates summary + info button opening modal options sheet
+                    // Row 2: Release channel pop-up button + info button opening modal options sheet
                     HStack(spacing: 8) {
-                        Text(Copy.text(.settingsUpdatesAutoUpdates))
+                        Text(Copy.text(.settingsUpdatesChannel))
                             .font(.system(size: 13))
                             .foregroundStyle(.primary)
 
                         Spacer(minLength: 10)
 
-                        Text(automaticUpdatesSummary)
-                            .font(.system(size: 13))
-                            .foregroundStyle(.secondary)
+                        Picker(Copy.text(.settingsUpdatesChannel), selection: $updateController.updateChannel) {
+                            ForEach(UpdateChannel.allCases) { channel in
+                                Text(channel.title).tag(channel)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
+                        .fixedSize()
 
                         Button {
                             showUpdateOptionsSheet = true
@@ -90,16 +95,6 @@ struct GeneralSettingsView: View {
         .sheet(isPresented: $showUpdateOptionsSheet) {
             UpdateOptionsSheet(updateController: updateController)
         }
-    }
-
-    private var automaticUpdatesSummary: String {
-        if !updateController.automaticallyChecksForUpdates {
-            return Copy.text(.settingsUpdatesAutoSummaryOff)
-        }
-        if updateController.automaticallyDownloadsUpdates {
-            return Copy.text(.settingsUpdatesAutoSummaryDownload)
-        }
-        return Copy.text(.settingsUpdatesAutoSummaryCheckOnly)
     }
 
     @ViewBuilder

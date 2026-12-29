@@ -60,7 +60,8 @@ enum SettingsTab: Int, CaseIterable, Hashable, Identifiable, Sendable {
         switch self {
         case .general:
             return [
-                Copy.text(.settingsUpdatesAutoUpdates),
+                Copy.text(.settingsUpdatesChannel),
+                Copy.text(.settingsUpdatesChannelStable),
                 Copy.text(.settingsUpdatesActionCheckNow),
                 Copy.text(.settingsUpdatesAutoCheck),
                 Copy.text(.settingsUpdatesAutoDownload),

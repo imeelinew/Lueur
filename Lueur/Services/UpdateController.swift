@@ -3,6 +3,19 @@ import Foundation
 import Observation
 import Sparkle
 
+enum UpdateChannel: String, CaseIterable, Identifiable, Sendable {
+    case stable
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .stable:
+            return Copy.text(.settingsUpdatesChannelStable)
+        }
+    }
+}
+
 enum UpdateStatus: Equatable {
     case upToDate
     case checking
@@ -24,6 +37,7 @@ final class UpdateController {
     private static let fallbackShortVersion = "-"
 
     private(set) var status: UpdateStatus = .upToDate
+    var updateChannel: UpdateChannel = .stable
     private(set) var canCheckForUpdates = false
     private(set) var lastUpdateCheckDate: Date?
     private var preferenceRevision: UInt64 = 0
@@ -393,6 +407,13 @@ private final class SparkleUserDriverBridge: NSObject, SPUUserDriver, SPUUpdater
 
     func showUpdateInFocus() {
         owner?.handleFocus()
+    }
+
+    func allowedChannels(for updater: SPUUpdater) -> Set<String> {
+        switch owner?.updateChannel ?? .stable {
+        case .stable:
+            return Set()
+        }
     }
 
     func updater(
