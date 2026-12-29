@@ -7,10 +7,10 @@
           "image-name" : "Lueur-Dawn.svg",
           "name" : "Lueur-Dawn",
           "position" : {
-            "scale" : 3,
+            "scale" : 3.4,
             "translation-in-points" : [
               0,
-              -21
+              -24
             ]
           }
         }
