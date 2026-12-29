@@ -35,6 +35,14 @@ done
     exit 65
 }
 gh auth status >/dev/null
+if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+    print -u2 "Git tag already exists locally: $tag"
+    exit 65
+fi
+if [[ -n "$(git ls-remote --tags origin "refs/tags/${tag}")" ]]; then
+    print -u2 "Git tag already exists on origin: $tag"
+    exit 65
+fi
 if gh release view "$tag" --repo "$github_repo" >/dev/null 2>&1; then
     print -u2 "Release already exists: $tag"
     exit 65
@@ -82,7 +90,8 @@ git merge-base --is-ancestor origin/main HEAD || {
     print -u2 "Local main does not contain origin/main; integrate remote changes first"
     exit 65
 }
-git push origin HEAD:main
+git tag -a "$tag" -m "Release $tag"
+git push origin HEAD:main "refs/tags/${tag}"
 
 # Intentionally blank release description. Never add --generate-notes or a notes file.
 gh release create "$tag" \
