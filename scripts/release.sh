@@ -72,8 +72,7 @@ xcodebuild archive \
     DEVELOPMENT_TEAM="$team_id" \
     CODE_SIGN_IDENTITY='Apple Development' \
     MARKETING_VERSION="$version" \
-    CURRENT_PROJECT_VERSION="$build" \
-    LUEUR_SKIP_GIT_BUILD_VERSION=1
+    CURRENT_PROJECT_VERSION="$build"
 
 app_path="$archive_path/Products/Applications/Lueur.app"
 [[ -d "$app_path" ]] || {

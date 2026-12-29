@@ -13,10 +13,12 @@ if [[ ! -d "$repo_root/${app_name}.xcodeproj" || "$repo_root/project.yml" -nt "$
 fi
 
 built_app=$(python3 "$script_dir/xcode-path.py" "$config")
+build_number=$(git -C "$repo_root" rev-list --count HEAD 2>/dev/null || print "1")
 
-print "Building ${app_name} (${config})..."
+print "Building ${app_name} (${config}, build ${build_number})..."
 xcodebuild -quiet -project "$repo_root/${app_name}.xcodeproj" -scheme "$app_name" \
-    -configuration "$config" -destination 'generic/platform=macOS' build
+    -configuration "$config" -destination 'generic/platform=macOS' \
+    CURRENT_PROJECT_VERSION="$build_number" build
 
 stage_dir=$(mktemp -d "/Applications/.${app_name}-install.XXXXXX")
 trap 'rm -rf "$stage_dir"' EXIT
