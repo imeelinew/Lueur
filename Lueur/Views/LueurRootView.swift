@@ -48,6 +48,7 @@ struct LueurRootView: View {
                         workspaceBar(for: mode)
                             .id(state.workspaceSession)
                             .transition(barTransition)
+                            .zIndex(1)
                         workspaceCard(for: mode)
                             .id(state.workspaceSession)
                             .transition(cardTransition)
@@ -347,134 +348,28 @@ private struct OrbPressStyle: ButtonStyle {
     }
 }
 
-// MARK: - Luminous Sliding Liquid Glass Workspace Mode Bar
+// MARK: - Single-Layer Liquid Glass Workspace Mode Bar
 
 private struct WorkspaceModeBar: View {
     let activeMode: LueurMode
     let onSelect: (LueurMode) -> Void
 
-    @Namespace private var tabNS
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var hoveredMode: LueurMode? = nil
-    @State private var segmentFrames: [LueurMode: CGRect] = [:]
-    @State private var isScrubbing = false
-
-    private let trackSpace = "lueur-mode-bar-track"
-
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(LueurMode.workspaceModes) { mode in
-                tabSegment(for: mode)
+        LiquidGlassSegmentedPicker(
+            options: LueurMode.workspaceModes,
+            selection: Binding(
+                get: { activeMode },
+                set: { onSelect($0) }
+            ),
+            style: .floatingBar
+        ) { mode, inLens in
+            HStack(spacing: 5.5) {
+                ModeGlyph(mode: mode, size: 13.5, isActive: true)
+                Text(mode.label)
+                    .font(.system(size: 12.5))
             }
+            .opacity(inLens ? 1.0 : 0.76)
         }
-        .padding(3)
-        .coordinateSpace(name: trackSpace)
-        .onPreferenceChange(ModeSegmentFrameKey.self) { segmentFrames = $0 }
-        .glassEffect(.regular.interactive(), in: Capsule())
-        .overlay(ArrowCursorOverlay().allowsHitTesting(false))
-        .contentShape(Capsule())
-        .gesture(scrubGesture)
-        .animation(.spring(response: 0.30, dampingFraction: 0.86), value: activeMode)
-    }
-
-    private func tabSegment(for mode: LueurMode) -> some View {
-        let isSelected = mode == activeMode
-        let isHovered = hoveredMode == mode
-        let labelOpacity: Double = isSelected ? 1.0 : (isHovered ? 0.86 : 0.58)
-
-        return HStack(spacing: 6) {
-            ModeGlyph(mode: mode, size: 13.5, isActive: isSelected || isHovered)
-            Text(mode.label)
-                .font(.system(size: 12.5))
-                .foregroundStyle(.primary.opacity(labelOpacity))
-                .lineLimit(1)
-        }
-        .padding(.horizontal, 14)
-        .frame(height: 30)
-        .background {
-            if isSelected {
-                selectedCapsule
-                    .matchedGeometryEffect(id: "lueur-active-tab", in: tabNS)
-            } else if isHovered {
-                Capsule(style: .continuous)
-                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05))
-            }
-        }
-        .background {
-            GeometryReader { proxy in
-                let frame = proxy.frame(in: .named(trackSpace))
-                Color.clear.preference(key: ModeSegmentFrameKey.self, value: [mode: frame])
-            }
-        }
-        .contentShape(Capsule())
-        .onHover { inside in
-            let nextHovered = inside ? mode : (hoveredMode == mode ? nil : hoveredMode)
-            guard nextHovered != hoveredMode else { return }
-            if nextHovered != nil {
-                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-            }
-            withAnimation(.easeOut(duration: 0.14)) {
-                hoveredMode = nextHovered
-            }
-        }
-    }
-
-    private var scrubGesture: some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .named(trackSpace))
-            .onChanged { value in
-                isScrubbing = true
-                guard let target = mode(at: value.location.x) else { return }
-                if target != activeMode {
-                    onSelect(target)
-                }
-            }
-            .onEnded { value in
-                isScrubbing = false
-                if let target = mode(at: value.location.x), target != activeMode {
-                    onSelect(target)
-                }
-            }
-    }
-
-    private var selectedCapsule: some View {
-        let dark = colorScheme == .dark
-        return Capsule(style: .continuous)
-            .fill(dark ? Color.white.opacity(0.18) : Color.white.opacity(0.88))
-            .overlay {
-                Capsule(style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(dark ? 0.34 : 0.95),
-                                Color.primary.opacity(dark ? 0.08 : 0.08),
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.6
-                    )
-            }
-            .shadow(
-                color: Color.black.opacity(dark ? 0.28 : 0.10),
-                radius: isScrubbing ? 4.5 : 2.5,
-                y: isScrubbing ? 2 : 1
-            )
-    }
-
-    private func mode(at x: CGFloat) -> LueurMode? {
-        LueurMode.workspaceModes.first { mode in
-            guard let frame = segmentFrames[mode] else { return false }
-            return frame.minX <= x && x <= frame.maxX
-        } ?? LueurMode.workspaceModes.min {
-            abs((segmentFrames[$0]?.midX ?? 0) - x) < abs((segmentFrames[$1]?.midX ?? 0) - x)
-        }
-    }
-}
-
-private struct ModeSegmentFrameKey: PreferenceKey {
-    static var defaultValue: [LueurMode: CGRect] { [:] }
-    static func reduce(value: inout [LueurMode: CGRect], nextValue: () -> [LueurMode: CGRect]) {
-        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
     }
 }
 
