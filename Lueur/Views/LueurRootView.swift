@@ -358,8 +358,16 @@ private struct WorkspaceActions: View {
                     copyButton { state.copy(result.translation) }
                 }
             case .image:
-                if state.capturedImage != nil, state.imageError == nil, let result = state.imageResult {
-                    copyButton { state.copy(result.translation) }
+                if state.capturedImage != nil {
+                    WorkspaceOrbButton(
+                        symbolName: "viewfinder", symbolSize: 14, isActive: false,
+                        accentTint: mode.accentTint, helpText: Copy.text(.modeActionRecapture)
+                    ) {
+                        state.onRequestCapture?()
+                    }
+                    if state.imageError == nil, let result = state.imageResult {
+                        copyButton { state.copy(result.translation) }
+                    }
                 }
             case .liveCaption:
                 EmptyView()

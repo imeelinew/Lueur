@@ -329,22 +329,6 @@ struct ImageModeView: View {
                     ProgressView()
                         .controlSize(.small)
                 }
-
-                if state.capturedImage != nil {
-                    Button {
-                        state.onRequestCapture?()
-                    } label: {
-                        Image(systemName: "viewfinder")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.primary.opacity(0.82))
-                            .frame(width: 28, height: 28)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(.clear.interactive(), in: Circle())
-                    .help(Text(Copy.text(.modeActionRecapture)))
-                    .accessibilityLabel(Text(Copy.text(.modeActionRecapture)))
-                }
             }
 
             if let nsImage = state.capturedImage {
