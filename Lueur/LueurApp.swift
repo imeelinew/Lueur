@@ -101,15 +101,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.windowsMenu = windowMenu
     }
 
+    private static func dawnIcon() -> NSImage {
+        // Dawn at menu-bar scale. Shift down 0.5 pt to balance the solid sun.
+        let image = NSImage(size: NSSize(width: 18, height: 16), flipped: true) { _ in
+            NSColor.black.setFill()
+            let sun = NSBezierPath()
+            sun.appendArc(withCenter: NSPoint(x: 9, y: 8), radius: 6.5,
+                          startAngle: 180, endAngle: 360)
+            sun.close()
+            sun.fill()
+
+            for bar in [
+                NSRect(x: 0, y: 9, width: 18, height: 2),
+                NSRect(x: 3, y: 12, width: 12, height: 1.5),
+                NSRect(x: 6.5, y: 14.5, width: 5, height: 1)
+            ] {
+                let radius = bar.height / 2
+                NSBezierPath(roundedRect: bar, xRadius: radius, yRadius: radius).fill()
+            }
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = Copy.text(.appName)
+        return image
+    }
+
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
-            let image = NSImage(
-                systemSymbolName: "sparkles",
-                accessibilityDescription: Copy.text(.appName)
-            )
-            image?.isTemplate = true
-            button.image = image
+            button.image = Self.dawnIcon()
             button.target = self
             button.action = #selector(handleStatusItemClick(_:))
             button.sendAction(on: [.leftMouseDown, .rightMouseDown])
