@@ -68,6 +68,37 @@ enum CopyKey: String, CaseIterable, Sendable {
     // Settings General
     case settingsSectionLanguage = "settings.section.language"
     case settingsDefaultTargetLanguage = "settings.default_target_language"
+    case settingsUpdatesStatusUpToDate = "settings.updates.status.up_to_date"
+    case settingsUpdatesStatusChecking = "settings.updates.status.checking"
+    case settingsUpdatesStatusAvailableFormat = "settings.updates.status.available_format"
+    case settingsUpdatesStatusDownloadingFormat = "settings.updates.status.downloading_format"
+    case settingsUpdatesStatusExtracting = "settings.updates.status.extracting"
+    case settingsUpdatesStatusReadyFormat = "settings.updates.status.ready_format"
+    case settingsUpdatesStatusInstalling = "settings.updates.status.installing"
+    case settingsUpdatesStatusError = "settings.updates.status.error"
+    case settingsUpdatesSubtitleChecking = "settings.updates.subtitle.checking"
+    case settingsUpdatesSubtitleCurrentVersionFormat = "settings.updates.subtitle.current_version_format"
+    case settingsUpdatesSubtitleReleaseNotes = "settings.updates.subtitle.release_notes"
+    case settingsUpdatesSubtitleReady = "settings.updates.subtitle.ready"
+    case settingsUpdatesSubtitleInstalling = "settings.updates.subtitle.installing"
+    case settingsUpdatesSubtitleNeverChecked = "settings.updates.subtitle.never_checked"
+    case settingsUpdatesSubtitleJustNow = "settings.updates.subtitle.just_now"
+    case settingsUpdatesSubtitleLastCheckedFormat = "settings.updates.subtitle.last_checked_format"
+    case settingsUpdatesActionCheckNow = "settings.updates.action.check_now"
+    case settingsUpdatesActionCancel = "settings.updates.action.cancel"
+    case settingsUpdatesActionUpdateNow = "settings.updates.action.update_now"
+    case settingsUpdatesActionLater = "settings.updates.action.later"
+    case settingsUpdatesActionRelaunchNow = "settings.updates.action.relaunch_now"
+    case settingsUpdatesActionTryAgain = "settings.updates.action.try_again"
+    case settingsUpdatesAutoUpdates = "settings.updates.auto_updates"
+    case settingsUpdatesAutoSummaryOff = "settings.updates.auto_summary.off"
+    case settingsUpdatesAutoSummaryCheckOnly = "settings.updates.auto_summary.check_only"
+    case settingsUpdatesAutoSummaryDownload = "settings.updates.auto_summary.download"
+    case settingsUpdatesOptionsAccessibility = "settings.updates.options.accessibility"
+    case settingsUpdatesAutoCheck = "settings.updates.auto_check"
+    case settingsUpdatesAutoDownload = "settings.updates.auto_download"
+    case settingsUpdatesAutoDownloadDescription = "settings.updates.auto_download.description"
+    case settingsUpdatesOptionsDone = "settings.updates.options.done"
 
     // Settings Appearance
     case settingsSectionColorScheme = "settings.section.color_scheme"
@@ -100,10 +131,9 @@ enum CopyKey: String, CaseIterable, Sendable {
     // Settings About
     case settingsVersionFormat = "settings.version_format"
     case settingsAboutTagline = "settings.about.tagline"
-    case settingsSectionUpdates = "settings.section.updates"
-    case settingsUpdatesAutoCheck = "settings.updates.auto_check"
-    case settingsUpdatesCheckNow = "settings.updates.check_now"
-    case settingsUpdatesCheckAction = "settings.updates.check_action"
+    case settingsAboutSectionLinks = "settings.about.section.links"
+    case settingsAboutSourceCode = "settings.about.source_code"
+    case settingsAboutRepositoryDisplay = "settings.about.repository_display"
 
     // Languages (Native Endonyms)
     case languageZhHansName = "language.zh_hans.name"
@@ -148,6 +178,8 @@ enum CopyKey: String, CaseIterable, Sendable {
     case formatSenseLine = "format.sense_line"
     case formatEllipsis = "format.ellipsis"
     case formatVersionBuild = "format.version_build"
+    case formatDotSeparator = "format.dot_separator"
+    case formatByteProgress = "format.byte_progress"
 }
 
 enum Copy {

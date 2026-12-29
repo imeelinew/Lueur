@@ -26,6 +26,8 @@
 	<string>https://imeelinew.github.io/Lueur/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>o+Pluo0bVLnrSh2eXt06+i4ifKHL1Sp7WXHg+6KDNFo=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
 	<key>SUScheduledCheckInterval</key>
 	<integer>86400</integer>
 	<key>LSMinimumSystemVersion</key>

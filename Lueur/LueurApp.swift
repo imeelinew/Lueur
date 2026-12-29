@@ -38,6 +38,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         state.onOpenSettings = { [weak self] tab in
             self?.openSettings(tab: tab)
         }
+        updateController.onPresentUpdatesUI = { [weak self] in
+            self?.openSettings(tab: .general)
+        }
 
         setupStatusItem()
         GlobalHotkeyManager.shared.start(shortcut: AppShortcutSlot.togglePanel.shortcut) { [weak self] in
@@ -208,6 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     @objc private func handleCheckForUpdatesMenuItem() {
+        openSettings(tab: .general)
         updateController.checkForUpdates()
     }
 

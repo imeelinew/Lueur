@@ -295,7 +295,7 @@ private struct SettingsRootView: View {
     private var detailContent: some View {
         switch navigation.selectedTab {
         case .general:
-            GeneralSettingsView(state: state)
+            GeneralSettingsView(state: state, updateController: updateController)
         case .appearance:
             AppearanceSettingsView(state: state)
         case .model:
@@ -303,7 +303,7 @@ private struct SettingsRootView: View {
         case .shortcuts:
             ShortcutsSettingsView()
         case .about:
-            AboutSettingsView(updateController: updateController)
+            AboutSettingsView()
         }
     }
 }

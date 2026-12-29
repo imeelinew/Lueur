@@ -7,8 +7,6 @@ struct AboutSettingsView: View {
     private static let fallbackShortVersion = "-"
     private static let fallbackBuildVersion = "0"
 
-    @Bindable var updateController: UpdateController
-
     private var versionString: String {
         let short = Bundle.main.object(forInfoDictionaryKey: Self.infoShortVersionKey) as? String
             ?? Self.fallbackShortVersion
@@ -43,17 +41,17 @@ struct AboutSettingsView: View {
                 .padding(.vertical, 4)
             }
 
-            Section(Copy.text(.settingsSectionUpdates)) {
-                SettingsToggleRow(
-                    title: Copy.text(.settingsUpdatesAutoCheck),
-                    isOn: $updateController.automaticallyChecksForUpdates
-                )
-
-                PreferencesRow(label: Copy.text(.settingsUpdatesCheckNow)) {
-                    Button(Copy.text(.settingsUpdatesCheckAction)) {
-                        updateController.checkForUpdates()
+            Section(Copy.text(.settingsAboutSectionLinks)) {
+                HStack {
+                    Text(Copy.text(.settingsAboutSourceCode))
+                    Spacer()
+                    Link(destination: UpdateController.repositoryURL) {
+                        HStack(spacing: 4) {
+                            Text(Copy.text(.settingsAboutRepositoryDisplay))
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 11, weight: .medium))
+                        }
                     }
-                    .disabled(!updateController.canCheckForUpdates)
                 }
             }
         }
