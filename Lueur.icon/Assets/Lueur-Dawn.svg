@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Lueur Dawn</title>
+  <defs>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#FFA526"/>
+      <stop offset=".62" stop-color="#FFD044"/>
+      <stop offset="1" stop-color="#FFE88A"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sun)" d="M48 131a80 80 0 0 1 160 0Z"/>
+  <rect fill="#FFCA36" x="20" y="144" width="216" height="22" rx="11"/>
+  <rect fill="#F5A01D" x="55" y="178" width="146" height="17" rx="8.5"/>
+  <rect fill="#D97812" x="96" y="207" width="64" height="12" rx="6"/>
+</svg>
