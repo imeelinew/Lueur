@@ -25,4 +25,12 @@ final class TranslationTargetTests: XCTestCase {
         XCTAssertEqual(state.orderedTargetLanguages.first, .ko)
         XCTAssertEqual(state.resolvedTarget(for: state.translateTargetLanguage), .fr)
     }
+
+    func testReasoningEffortMapsStandardOpenAIValuesAndOmitsDefault() {
+        XCTAssertNil(LLMReasoningEffort.automatic.requestValue)
+        XCTAssertEqual(LLMReasoningEffort.none.requestValue, "none")
+        XCTAssertEqual(LLMReasoningEffort.low.requestValue, "low")
+        XCTAssertEqual(LLMReasoningEffort.medium.requestValue, "medium")
+        XCTAssertEqual(LLMReasoningEffort.high.requestValue, "high")
+    }
 }

@@ -35,6 +35,14 @@ struct ModelSettingsView: View {
                     .frame(width: fieldWidth)
                 }
 
+                PreferencesRow(label: Copy.text(.settingsReasoningEffort)) {
+                    LiquidGlassSegmentedPicker(
+                        options: LLMReasoningEffort.allCases,
+                        selection: $state.llmReasoningEffort,
+                        title: \.displayName
+                    )
+                }
+
                 HStack(spacing: 12) {
                     connectionStatusView
                     Spacer(minLength: 12)

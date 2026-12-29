@@ -69,6 +69,12 @@
 "settings.base_url" = "接口地址";
 "settings.api_key" = "访问密钥";
 "settings.model_name" = "模型名称";
+"settings.reasoning_effort" = "推理强度";
+"settings.reasoning.default" = "默认";
+"settings.reasoning.none" = "关闭";
+"settings.reasoning.low" = "低";
+"settings.reasoning.medium" = "中";
+"settings.reasoning.high" = "高";
 "settings.test_connection" = "测试连接";
 "settings.testing_connection" = "正在测试连接…";
 "settings.connection_success_format" = "已连接 · %d 毫秒";

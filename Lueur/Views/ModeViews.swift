@@ -21,8 +21,8 @@ struct TargetLanguagePicker: View {
             .labelsHidden()
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: "globe")
-                    .font(.system(size: 11, weight: .regular))
+                Image(systemName: "arrow.turn.down.right")
+                    .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(.secondary)
                 Text(selected.displayName)
                 Image(systemName: "chevron.up.chevron.down")

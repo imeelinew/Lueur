@@ -1,11 +1,57 @@
 import AppKit
 import Foundation
 
+enum LLMReasoningEffort: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case automatic
+    case none
+    case low
+    case medium
+    case high
+
+    var id: String { rawValue }
+
+    /// Standard OpenAI-compatible `reasoning_effort` value, or `nil` to omit the field entirely.
+    var requestValue: String? {
+        switch self {
+        case .automatic: nil
+        case .none: "none"
+        case .low: "low"
+        case .medium: "medium"
+        case .high: "high"
+        }
+    }
+
+    var displayName: String {
+        switch self {
+        case .automatic: Copy.text(.settingsReasoningDefault)
+        case .none: Copy.text(.settingsReasoningNone)
+        case .low: Copy.text(.settingsReasoningLow)
+        case .medium: Copy.text(.settingsReasoningMedium)
+        case .high: Copy.text(.settingsReasoningHigh)
+        }
+    }
+}
+
 struct LLMConfiguration: Equatable, Sendable {
     let baseURL: String
     let apiKey: String
     let model: String
     let temperature: Double
+    let reasoningEffort: LLMReasoningEffort
+
+    init(
+        baseURL: String,
+        apiKey: String,
+        model: String,
+        temperature: Double,
+        reasoningEffort: LLMReasoningEffort = .automatic
+    ) {
+        self.baseURL = baseURL
+        self.apiKey = apiKey
+        self.model = model
+        self.temperature = temperature
+        self.reasoningEffort = reasoningEffort
+    }
 
     var isConfigured: Bool {
         let trimmedURL = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -162,6 +208,7 @@ final class LLMService: Sendable {
             model: config.model.trimmingCharacters(in: .whitespacesAndNewlines),
             temperature: config.temperature,
             maxTokens: nil,
+            reasoningEffort: config.reasoningEffort.requestValue,
             messages: [
                 .text(role: "system", content: systemPrompt),
                 .multimodal(role: "user", text: instruction, imageURL: dataURL),
@@ -185,6 +232,7 @@ final class LLMService: Sendable {
             model: config.model.trimmingCharacters(in: .whitespacesAndNewlines),
             temperature: config.temperature,
             maxTokens: maxTokens,
+            reasoningEffort: config.reasoningEffort.requestValue,
             messages: [
                 TextMessage(role: "system", content: systemPrompt),
                 TextMessage(role: "user", content: userContent),
@@ -346,11 +394,13 @@ private struct TextChatRequest: Encodable {
     let model: String
     let temperature: Double
     let maxTokens: Int?
+    let reasoningEffort: String?
     let messages: [TextMessage]
 
     enum CodingKeys: String, CodingKey {
         case model, temperature, messages
         case maxTokens = "max_tokens"
+        case reasoningEffort = "reasoning_effort"
     }
 }
 
@@ -363,11 +413,13 @@ private struct VisionChatRequest: Encodable {
     let model: String
     let temperature: Double
     let maxTokens: Int?
+    let reasoningEffort: String?
     let messages: [VisionMessage]
 
     enum CodingKeys: String, CodingKey {
         case model, temperature, messages
         case maxTokens = "max_tokens"
+        case reasoningEffort = "reasoning_effort"
     }
 }
 

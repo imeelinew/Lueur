@@ -52,6 +52,9 @@ final class LueurState {
     var llmModel: String {
         didSet { UserDefaults.standard.set(llmModel, forKey: Keys.llmModel) }
     }
+    var llmReasoningEffort: LLMReasoningEffort {
+        didSet { UserDefaults.standard.set(llmReasoningEffort.rawValue, forKey: Keys.llmReasoningEffort) }
+    }
     var connectionTestState: ConnectionTestState = .idle
 
     // Mode 1: Word Lookup
@@ -96,6 +99,8 @@ final class LueurState {
     @ObservationIgnored private var connectionRequestID: UInt64 = 0
     private struct TranslationCacheKey: Hashable {
         let target: LueurLanguage
+        let model: String
+        let reasoningEffort: LLMReasoningEffort
         let text: String
     }
     @ObservationIgnored private var translateCache: [TranslationCacheKey: TranslateResult] = [:]
@@ -106,6 +111,7 @@ final class LueurState {
         static let llmBaseURL = "Lueur.LLMBaseURL"
         static let llmAPIKey = "Lueur.LLMAPIKey"
         static let llmModel = "Lueur.LLMModel"
+        static let llmReasoningEffort = "Lueur.LLMReasoningEffort"
     }
 
     private enum Defaults {
@@ -124,6 +130,8 @@ final class LueurState {
         self.llmBaseURL = defaults.string(forKey: Keys.llmBaseURL) ?? Defaults.baseURL
         self.llmAPIKey = defaults.string(forKey: Keys.llmAPIKey) ?? Copy.empty
         self.llmModel = defaults.string(forKey: Keys.llmModel) ?? Defaults.model
+        self.llmReasoningEffort = defaults.string(forKey: Keys.llmReasoningEffort)
+            .flatMap(LLMReasoningEffort.init(rawValue:)) ?? .automatic
     }
 
     var llmConfiguration: LLMConfiguration {
@@ -131,7 +139,8 @@ final class LueurState {
             baseURL: llmBaseURL,
             apiKey: llmAPIKey,
             model: llmModel,
-            temperature: Defaults.temperature
+            temperature: Defaults.temperature,
+            reasoningEffort: llmReasoningEffort
         )
     }
 
@@ -313,7 +322,12 @@ final class LueurState {
         }
 
         let target = resolvedTarget(for: translateTargetLanguage)
-        let cacheKey = TranslationCacheKey(target: target, text: trimmed)
+        let cacheKey = TranslationCacheKey(
+            target: target,
+            model: llmModel,
+            reasoningEffort: llmReasoningEffort,
+            text: trimmed
+        )
 
         if let cached = translateCache[cacheKey] {
             translateTask?.cancel()

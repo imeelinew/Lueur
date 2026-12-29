@@ -76,6 +76,7 @@ enum SettingsTab: Int, CaseIterable, Hashable, Identifiable, Sendable {
                 Copy.text(.settingsBaseURL),
                 Copy.text(.settingsAPIKey),
                 Copy.text(.settingsModelName),
+                Copy.text(.settingsReasoningEffort),
                 Copy.text(.settingsTestConnection),
             ]
         case .shortcuts:
