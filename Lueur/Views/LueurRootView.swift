@@ -6,6 +6,20 @@ private enum DockMetrics {
     static let spacing: CGFloat = 12
 }
 
+private extension View {
+    // Catch near misses behind the controls without expanding their actions.
+    // A fully transparent pixel can pass clicks through a borderless NSPanel.
+    func dismissalBuffer() -> some View {
+        background {
+            Color.black.opacity(0.01)
+                .contentShape(Rectangle())
+                .onTapGesture { }
+                .accessibilityHidden(true)
+                .padding(-14)
+        }
+    }
+}
+
 struct LueurRootView: View {
     @Bindable var state: LueurState
     let topAnchorInset: CGFloat
@@ -46,12 +60,15 @@ struct LueurRootView: View {
                 VStack(spacing: 10) {
                     if let mode = displayedMode {
                         workspaceBar(for: mode)
+                            .dismissalBuffer()
                             .id(state.workspaceSession)
                             .transition(barTransition)
                             .zIndex(1)
                         workspaceCard(for: mode)
+                            .dismissalBuffer()
                             .overlay(alignment: .topTrailing) {
                                 WorkspaceActions(state: state, mode: mode)
+                                    .dismissalBuffer()
                                     .alignmentGuide(.trailing) { _ in -10 }
                             }
                             .id(state.workspaceSession)
@@ -154,6 +171,7 @@ struct LueurRootView: View {
                 }
             }
         }
+        .dismissalBuffer()
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
         // Listen on a stationary row. Resizing a capsule cannot generate
