@@ -13,16 +13,21 @@ private struct DismissalRegions: PreferenceKey {
     }
 }
 
+enum ResultPosition: Hashable {
+    case viewport(LueurMode)
+    case wordSenses
+}
+
 private struct ResultAnchors: PreferenceKey {
-    static var defaultValue: [LueurMode: Anchor<CGRect>] { [:] }
+    static var defaultValue: [ResultPosition: Anchor<CGRect>] { [:] }
     static func reduce(value: inout Value, nextValue: () -> Value) {
         value.merge(nextValue()) { _, new in new }
     }
 }
 
 extension View {
-    func resultAnchor(_ mode: LueurMode) -> some View {
-        anchorPreference(key: ResultAnchors.self, value: .bounds) { [mode: $0] }
+    func resultAnchor(_ position: ResultPosition) -> some View {
+        transformAnchorPreference(key: ResultAnchors.self, value: .bounds) { $0[position] = $1 }
     }
 
     // The window server can pass clicks on clear pixels through to another app.
@@ -92,7 +97,7 @@ struct LueurRootView: View {
                                 GeometryReader { proxy in
                                     WorkspaceActions(
                                         state: state, mode: mode,
-                                        resultTop: anchors[mode].map { proxy[$0].minY }
+                                        resultTop: copyAnchor(for: mode, anchors: anchors, in: proxy)
                                     )
                                     .dismissalBuffer()
                                     .offset(x: proxy.size.width + 10)
@@ -270,6 +275,15 @@ struct LueurRootView: View {
         }
     }
 
+    private func copyAnchor(for mode: LueurMode, anchors: ResultAnchors.Value, in proxy: GeometryProxy) -> CGFloat? {
+        guard let anchor = anchors[.viewport(mode)] else { return nil }
+        let viewport = proxy[anchor]
+        guard mode == .word, let senses = anchors[.wordSenses] else { return viewport.minY }
+
+        // Follow the first definition while keeping room for the button.
+        return max(viewport.minY, min(proxy[senses].minY, viewport.maxY - 28))
+    }
+
     private func workspaceCard(for activeMode: LueurMode) -> some View {
         let activeIndex = activeMode.workspaceIndex
         let deckSpring = Animation.spring(response: 0.30, dampingFraction: 0.86)
@@ -417,7 +431,6 @@ private struct WorkspaceActions: View {
             accentTint: mode.accentTint, highlightsTint: true, helpText: mode.label, action: action
         )
     }
-
 }
 
 private struct ResultCopyButton: View {
@@ -433,18 +446,6 @@ private struct ResultCopyButton: View {
             helpText: Copy.text(mode == .word ? .modeActionCopySenses : .modeActionCopy)
         ) {
             if state.copy(text) { feedback = UUID() }
-        }
-        .overlay(alignment: .top) {
-            if feedback != nil {
-                Text(Copy.text(.feedbackCopied))
-                    .font(.system(size: 11, weight: .medium))
-                    .fixedSize()
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 4)
-                    .glassEffect(.regular, in: Capsule())
-                    .offset(y: 42)
-                    .allowsHitTesting(false)
-            }
         }
         .onChange(of: text) { feedback = nil }
         .task(id: feedback) {

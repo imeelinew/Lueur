@@ -43,9 +43,6 @@
 "appearance.light" = "浅色";
 "appearance.dark" = "深色";
 
-/* Feedback */
-"feedback.copied" = "已复制";
-
 /* Settings Shell & Navigation */
 "settings.search.label" = "搜索";
 "settings.search.empty" = "无结果";

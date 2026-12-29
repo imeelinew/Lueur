@@ -49,9 +49,6 @@ enum CopyKey: String, CaseIterable, Sendable {
     case appearanceLight = "appearance.light"
     case appearanceDark = "appearance.dark"
 
-    // Feedback
-    case feedbackCopied = "feedback.copied"
-
     // Settings Shell & Navigation
     case settingsSearchLabel = "settings.search.label"
     case settingsSearchEmpty = "settings.search.empty"
