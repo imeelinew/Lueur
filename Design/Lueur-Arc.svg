@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Lueur Arc</title>
+  <defs>
+    <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="120" y1="30" x2="152" y2="224">
+      <stop stop-color="#fff"/>
+      <stop offset=".46" stop-color="#f4f4f4"/>
+      <stop offset=".8" stop-color="#c0c0c0"/>
+      <stop offset="1" stop-color="#666"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#ink)">
+    <path d="M36 53C36 17 89 17 89 53V128C89 157 106 174 136 174H199C234 174 234 224 199 224H131C72 224 36 187 36 130Z"/>
+    <path transform="translate(169 91) scale(1.13) translate(-190 -80)" d="M186 35C187 30 193 30 194 35C200 63 206 69 232 76C237 77 237 83 232 84C206 91 200 97 194 125C193 130 187 130 186 125C180 97 174 91 148 84C143 83 143 77 148 76C174 69 180 63 186 35Z"/>
+  </g>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Lueur Ember</title>
+  <defs>
+    <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="120" y1="30" x2="152" y2="224">
+      <stop stop-color="#fff"/>
+      <stop offset=".46" stop-color="#f4f4f4"/>
+      <stop offset=".8" stop-color="#c0c0c0"/>
+      <stop offset="1" stop-color="#666"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#ink)">
+    <circle cx="103" cy="104" r="37"/>
+    <path d="M159 26C204 53 227 98 218 151C210 199 169 233 118 229C67 225 28 180 35 131C36 124 43 123 46 130C65 177 119 184 151 151C179 122 173 75 151 35C147 28 152 22 159 26Z"/>
+  </g>
+</svg>
