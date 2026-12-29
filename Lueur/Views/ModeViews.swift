@@ -75,19 +75,6 @@ struct WordModeView: View {
 
                 Spacer()
 
-                if state.isWordLoading {
-                    ProgressView()
-                        .controlSize(.small)
-                        .frame(width: 24, height: 24)
-                } else if !state.wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    SubmitCapsuleButton(
-                        accentTint: LueurMode.word.accentTint,
-                        helpText: Copy.text(.modeWordLabel)
-                    ) {
-                        state.submitWordLookup()
-                    }
-                }
-
                 if !state.wordQuery.isEmpty {
                     ClearIconButton {
                         state.clearWord()
@@ -162,15 +149,6 @@ struct WordModeView: View {
                             Text(result.phonetic)
                                 .font(.system(size: 12.5, weight: .regular, design: .monospaced))
                                 .foregroundStyle(.secondary)
-                        }
-
-                        Spacer()
-
-                        CopyIconButton {
-                            let combined = result.senses
-                                .map { Copy.format(.formatSenseLine, $0.partOfSpeech, $0.meaning) }
-                                .joined(separator: Copy.text(.formatSenseSeparator))
-                            state.copy(combined.isEmpty ? result.headword : combined)
                         }
                     }
                 }
@@ -255,19 +233,6 @@ struct TranslateModeView: View {
 
                 Spacer()
 
-                if state.isTranslateLoading {
-                    ProgressView()
-                        .controlSize(.small)
-                        .frame(width: 24, height: 24)
-                } else if !state.translateInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    SubmitCapsuleButton(
-                        accentTint: LueurMode.translate.accentTint,
-                        helpText: Copy.text(.modeTranslateLabel)
-                    ) {
-                        state.submitTranslation()
-                    }
-                }
-
                 if !state.translateInput.isEmpty {
                     ClearIconButton {
                         state.clearTranslate()
@@ -335,7 +300,7 @@ struct TranslateModeView: View {
         VStack(alignment: .leading, spacing: 10) {
             HairlineDivider()
 
-            BoundedResultScrollView(result: result, maxHeight: 310, onCopy: { state.copy(result.translation) }) {
+            BoundedResultScrollView(result: result, maxHeight: 310) {
                 TranslationResultText(source: result.translation, shortSize: 17).equatable()
             }
         }
@@ -407,7 +372,7 @@ struct ImageModeView: View {
                 } else if let result = state.imageResult {
                     HairlineDivider()
 
-                    BoundedResultScrollView(result: result, maxHeight: 330, onCopy: { state.copy(result.translation) }) {
+                    BoundedResultScrollView(result: result, maxHeight: 330) {
                         TranslationResultText(source: result.translation, shortSize: 16).equatable()
                     }
                     .transition(.opacity)
@@ -449,31 +414,6 @@ struct ImageModeView: View {
 
 // MARK: - Micro Utility Controls
 
-private struct SubmitCapsuleButton: View {
-    let accentTint: Color
-    let helpText: String
-    let action: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "arrow.up")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(.primary)
-                .frame(width: 24, height: 24)
-                .background(
-                    Circle()
-                        .fill(accentTint.opacity(isHovered ? 0.34 : 0.22))
-                )
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-        .help(Text(helpText))
-        .accessibilityLabel(Text(helpText))
-    }
-}
-
 private struct ClearIconButton: View {
     let action: () -> Void
 
@@ -488,29 +428,6 @@ private struct ClearIconButton: View {
         .buttonStyle(.plain)
         .help(Text(Copy.text(.modeActionClear)))
         .accessibilityLabel(Text(Copy.text(.modeActionClear)))
-    }
-}
-
-private struct CopyIconButton: View {
-    let action: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "doc.on.doc")
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(isHovered ? .primary : .secondary)
-                .frame(width: 28, height: 28)
-                .background(
-                    Circle()
-                        .fill(.primary.opacity(isHovered ? 0.08 : 0))
-                )
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-        .help(Text(Copy.text(.modeActionCopy)))
-        .accessibilityLabel(Text(Copy.text(.modeActionCopy)))
     }
 }
 
@@ -591,7 +508,6 @@ private struct HairlineDivider: View {
 private struct BoundedResultScrollView<Result: Equatable, Content: View>: View {
     let result: Result
     let maxHeight: CGFloat
-    var onCopy: (() -> Void)? = nil
     @ViewBuilder var content: Content
 
     @State private var contentHeight: CGFloat = 0
@@ -599,31 +515,25 @@ private struct BoundedResultScrollView<Result: Equatable, Content: View>: View {
     @State private var position = ScrollPosition(edge: .top)
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            ScrollView(.vertical) {
-                content
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                        if height > 0 { contentHeight = height }
-                    }
-            }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollPosition($position)
-            .onChange(of: result) {
-                position.scrollTo(edge: .top)
-            }
-            .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                geometry.contentOffset.y + geometry.contentInsets.top
-            } action: { _, value in
-                offset = value
-            }
-            .frame(height: contentHeight > 0 ? min(contentHeight, maxHeight) : nil)
-
-            if let onCopy {
-                CopyIconButton(action: onCopy)
-            }
+        ScrollView(.vertical) {
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    if height > 0 { contentHeight = height }
+                }
         }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollPosition($position)
+        .onChange(of: result) {
+            position.scrollTo(edge: .top)
+        }
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top
+        } action: { _, value in
+            offset = value
+        }
+        .frame(height: contentHeight > 0 ? min(contentHeight, maxHeight) : nil)
         .overlay(alignment: .trailing) {
             if contentHeight > maxHeight {
                 ResultScrollBar(viewport: maxHeight, contentHeight: contentHeight, offset: offset) {

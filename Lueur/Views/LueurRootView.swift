@@ -50,6 +50,10 @@ struct LueurRootView: View {
                             .transition(barTransition)
                             .zIndex(1)
                         workspaceCard(for: mode)
+                            .overlay(alignment: .topTrailing) {
+                                WorkspaceActions(state: state, mode: mode)
+                                    .alignmentGuide(.trailing) { _ in -10 }
+                            }
                             .id(state.workspaceSession)
                             .transition(cardTransition)
                     }
@@ -200,7 +204,7 @@ struct LueurRootView: View {
         GlassEffectContainer(spacing: 8) {
             // Symmetrical Top Command Triad: [ Back ]  [ Sliding Mode Pill ]  [ Pin ]
             HStack(spacing: 10) {
-                TopOrbButton(
+                WorkspaceOrbButton(
                     symbolName: "chevron.left",
                     symbolSize: 12.5,
                     isActive: false,
@@ -217,7 +221,7 @@ struct LueurRootView: View {
                     }
                 )
 
-                TopOrbButton(
+                WorkspaceOrbButton(
                     symbolName: state.isPinned ? "pin.fill" : "pin",
                     symbolSize: 11.5,
                     isActive: state.isPinned,
@@ -303,13 +307,78 @@ struct LueurRootView: View {
     }
 }
 
-// MARK: - Symmetrical Left/Right Circular Liquid Glass Orbs
+// MARK: - Workspace actions
 
-private struct TopOrbButton: View {
+private struct WorkspaceActions: View {
+    let state: LueurState
+    let mode: LueurMode
+
+    var body: some View {
+        VStack(spacing: 10) {
+            switch mode {
+            case .word:
+                if state.isWordLoading {
+                    loadingIndicator
+                } else if !state.wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    sendButton(action: state.submitWordLookup)
+                }
+                if state.wordError == nil, let result = state.wordResult {
+                    copyButton {
+                        let combined = result.senses
+                            .map { Copy.format(.formatSenseLine, $0.partOfSpeech, $0.meaning) }
+                            .joined(separator: Copy.text(.formatSenseSeparator))
+                        state.copy(combined.isEmpty ? result.headword : combined)
+                    }
+                }
+            case .translate:
+                if state.isTranslateLoading {
+                    loadingIndicator
+                } else if !state.translateInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    sendButton(action: state.submitTranslation)
+                }
+                if state.translateError == nil, let result = state.translateResult {
+                    copyButton { state.copy(result.translation) }
+                }
+            case .image:
+                if state.capturedImage != nil, state.imageError == nil, let result = state.imageResult {
+                    copyButton { state.copy(result.translation) }
+                }
+            case .liveCaption:
+                EmptyView()
+            }
+        }
+        .fixedSize()
+    }
+
+    private var loadingIndicator: some View {
+        ProgressView()
+            .controlSize(.small)
+            .frame(width: 36, height: 36)
+            .glassEffect(.regular, in: Circle())
+    }
+
+    private func sendButton(action: @escaping () -> Void) -> some View {
+        WorkspaceOrbButton(
+            symbolName: "arrow.up", symbolSize: 14, isActive: true,
+            accentTint: mode.accentTint, highlightsTint: true, helpText: mode.label, action: action
+        )
+    }
+
+    private func copyButton(action: @escaping () -> Void) -> some View {
+        WorkspaceOrbButton(
+            symbolName: "doc.on.doc", symbolSize: 13, isActive: false,
+            accentTint: mode.accentTint, helpText: Copy.text(.modeActionCopy), action: action
+        )
+    }
+}
+
+
+private struct WorkspaceOrbButton: View {
     let symbolName: String
     let symbolSize: CGFloat
     let isActive: Bool
     let accentTint: Color
+    var highlightsTint = false
     let helpText: String
     let action: () -> Void
 
@@ -326,7 +395,7 @@ private struct TopOrbButton: View {
         .buttonStyle(OrbPressStyle())
         .glassEffect(
             isActive
-                ? .regular.tint(accentTint.opacity(0.24)).interactive()
+                ? .regular.tint(accentTint.opacity(highlightsTint ? (isHovered ? 0.34 : 0.22) : 0.24)).interactive()
                 : .regular.interactive(),
             in: Circle()
         )
