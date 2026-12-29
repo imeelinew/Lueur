@@ -100,16 +100,12 @@ final class LueurState {
     var isImageLoading: Bool = false
     var imageError: String? = nil
 
-    // Ephemeral toast feedback
-    var copiedLabel: String? = nil
-
     // Controller callbacks
     var onRequestCapture: (() -> Void)?
     var onRequestDismiss: (() -> Void)?
     var onTogglePin: ((Bool) -> Void)?
     var onOpenSettings: ((SettingsTab?) -> Void)?
 
-    @ObservationIgnored private var copiedClearTask: Task<Void, Never>?
     @ObservationIgnored private var wordTask: Task<Void, Never>?
     @ObservationIgnored private var translateTask: Task<Void, Never>?
     @ObservationIgnored private var imageTask: Task<Void, Never>?
@@ -451,23 +447,11 @@ final class LueurState {
         }
     }
 
-    // MARK: - Clipboard Feedback
+    // MARK: - Clipboard
 
-    func copy(_ text: String) {
+    func copy(_ text: String) -> Bool {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
-
-        copiedClearTask?.cancel()
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-            copiedLabel = text
-        }
-        copiedClearTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1.3))
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.22)) {
-                self?.copiedLabel = nil
-            }
-        }
+        return pasteboard.setString(text, forType: .string)
     }
 }

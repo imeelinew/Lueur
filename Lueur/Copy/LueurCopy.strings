@@ -27,7 +27,8 @@
 "mode.action.unpin" = "取消置顶";
 "mode.action.target_language" = "目标语言";
 "mode.action.clear" = "清空";
-"mode.action.copy" = "复制";
+"mode.action.copy" = "复制全部译文";
+"mode.action.copy_senses" = "复制释义";
 "mode.action.recapture" = "重新截图";
 "mode.action.start_capture" = "开始截取";
 

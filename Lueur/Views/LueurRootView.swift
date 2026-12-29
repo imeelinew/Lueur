@@ -6,16 +6,37 @@ private enum DockMetrics {
     static let spacing: CGFloat = 12
 }
 
-private extension View {
-    // Catch near misses behind the controls without expanding their actions.
-    // A fully transparent pixel can pass clicks through a borderless NSPanel.
-    func dismissalBuffer() -> some View {
+private struct DismissalRegions: PreferenceKey {
+    static var defaultValue: [CGRect] { [] }
+    static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
+        value += nextValue()
+    }
+}
+
+private struct ResultAnchors: PreferenceKey {
+    static var defaultValue: [LueurMode: Anchor<CGRect>] { [:] }
+    static func reduce(value: inout Value, nextValue: () -> Value) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
+extension View {
+    func resultAnchor(_ mode: LueurMode) -> some View {
+        anchorPreference(key: ResultAnchors.self, value: .bounds) { [mode: $0] }
+    }
+
+    // The window server can pass clicks on clear pixels through to another app.
+    // Report the same hit regions to the panel's outside-click monitors.
+    fileprivate func dismissalBuffer(enabled: Bool = true) -> some View {
         background {
-            Color.black.opacity(0.01)
-                .contentShape(Rectangle())
-                .onTapGesture { }
-                .accessibilityHidden(true)
-                .padding(-14)
+            GeometryReader { proxy in
+                Color.clear
+                    .preference(key: DismissalRegions.self, value: enabled ? [proxy.frame(in: .global)] : [])
+                    .contentShape(Rectangle())
+                    .onTapGesture { }
+                    .accessibilityHidden(true)
+            }
+            .padding(-14)
         }
     }
 }
@@ -24,6 +45,7 @@ struct LueurRootView: View {
     @Bindable var state: LueurState
     let topAnchorInset: CGFloat
     let pointerLocation: () -> CGPoint?
+    let onDismissalRegions: @MainActor ([CGRect]) -> Void
     let onDragDelta: (CGSize) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -66,10 +88,15 @@ struct LueurRootView: View {
                             .zIndex(1)
                         workspaceCard(for: mode)
                             .dismissalBuffer()
-                            .overlay(alignment: .topTrailing) {
-                                WorkspaceActions(state: state, mode: mode)
+                            .overlayPreferenceValue(ResultAnchors.self) { anchors in
+                                GeometryReader { proxy in
+                                    WorkspaceActions(
+                                        state: state, mode: mode,
+                                        resultTop: anchors[mode].map { proxy[$0].minY }
+                                    )
                                     .dismissalBuffer()
-                                    .alignmentGuide(.trailing) { _ in -10 }
+                                    .offset(x: proxy.size.width + 10)
+                                }
                             }
                             .id(state.workspaceSession)
                             .transition(cardTransition)
@@ -82,28 +109,15 @@ struct LueurRootView: View {
                     .accessibilityHidden(state.phase != .dock)
             }
             .frame(maxWidth: .infinity, alignment: .top)
-            .overlay(alignment: .bottom) {
-                if displayedMode != nil, state.copiedLabel != nil {
-                    HStack(spacing: 5) {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 10, weight: .bold))
-                        Text(Copy.text(.feedbackCopied))
-                            .font(.system(size: 11))
-                    }
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 5)
-                    .glassEffect(.regular, in: Capsule())
-                    .offset(y: 38)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                }
-            }
             .padding(.top, topAnchorInset)
             .offset(y: hideWorkspace ? -44 : 0)
             .opacity(hideWorkspace ? 0 : 1)
             .animation(.spring(response: 0.38, dampingFraction: 0.80), value: hideWorkspace)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onPreferenceChange(DismissalRegions.self) { regions in
+            MainActor.assumeIsolated { onDismissalRegions(regions) }
+        }
     }
 
     // The bar sits just below the menu bar. Clear it first, then lift the
@@ -171,7 +185,7 @@ struct LueurRootView: View {
                 }
             }
         }
-        .dismissalBuffer()
+        .dismissalBuffer(enabled: state.phase == .dock)
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
         // Listen on a stationary row. Resizing a capsule cannot generate
@@ -331,49 +345,63 @@ private struct WorkspaceActions: View {
     let state: LueurState
     let mode: LueurMode
 
+    let resultTop: CGFloat?
+
     var body: some View {
-        VStack(spacing: 10) {
-            switch mode {
-            case .word:
-                if state.isWordLoading {
-                    loadingIndicator
-                } else if !state.wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    sendButton { state.submitWordLookup() }
-                }
-                if state.wordError == nil, let result = state.wordResult {
-                    copyButton {
-                        let combined = result.senses
-                            .map { Copy.format(.formatSenseLine, $0.partOfSpeech, $0.meaning) }
-                            .joined(separator: Copy.text(.formatSenseSeparator))
-                        state.copy(combined.isEmpty ? result.headword : combined)
-                    }
-                }
-            case .translate:
-                if state.isTranslateLoading {
-                    loadingIndicator
-                } else if !state.translateInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    sendButton { state.submitTranslation() }
-                }
-                if !state.isTranslateLoading, state.translateError == nil, let result = state.translateResult {
-                    copyButton { state.copy(result.translation) }
-                }
-            case .image:
-                if state.capturedImage != nil {
-                    WorkspaceOrbButton(
-                        symbolName: "viewfinder", symbolSize: 14, isActive: false,
-                        accentTint: mode.accentTint, helpText: Copy.text(.modeActionRecapture)
-                    ) {
-                        state.onRequestCapture?()
-                    }
-                    if !state.isImageLoading, state.imageError == nil, let result = state.imageResult {
-                        copyButton { state.copy(result.translation) }
-                    }
-                }
-            case .liveCaption:
-                EmptyView()
+        ZStack(alignment: .top) {
+            primaryAction
+            if let resultTop, let text = copyText {
+                ResultCopyButton(state: state, mode: mode, text: text)
+                    .id(mode)
+                    .padding(.top, max(46, resultTop - 8))
             }
         }
         .fixedSize()
+    }
+
+    private var copyText: String? {
+        switch mode {
+        case .word:
+            guard let result = state.wordResult else { return nil }
+            let combined = result.senses
+                .map { Copy.format(.formatSenseLine, $0.partOfSpeech, $0.meaning) }
+                .joined(separator: Copy.text(.formatSenseSeparator))
+            return combined.isEmpty ? result.headword : combined
+        case .translate:
+            return state.isTranslateLoading ? nil : state.translateResult?.translation
+        case .image:
+            return state.isImageLoading ? nil : state.imageResult?.translation
+        case .liveCaption:
+            return nil
+        }
+    }
+
+    @ViewBuilder private var primaryAction: some View {
+        switch mode {
+        case .word:
+            if state.isWordLoading {
+                loadingIndicator
+            } else if !state.wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                sendButton { state.submitWordLookup() }
+            }
+        case .translate:
+            if state.isTranslateLoading {
+                loadingIndicator
+            } else if !state.translateInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                sendButton { state.submitTranslation() }
+            }
+        case .image:
+            if state.capturedImage != nil {
+                WorkspaceOrbButton(
+                    symbolName: "viewfinder", symbolSize: 14, isActive: false,
+                    accentTint: mode.accentTint, helpText: Copy.text(.modeActionRecapture)
+                ) {
+                    state.onRequestCapture?()
+                }
+            }
+        case .liveCaption:
+            EmptyView()
+        }
     }
 
     private var loadingIndicator: some View {
@@ -390,14 +418,42 @@ private struct WorkspaceActions: View {
         )
     }
 
-    private func copyButton(action: @escaping () -> Void) -> some View {
-        WorkspaceOrbButton(
-            symbolName: "doc.on.doc", symbolSize: 13, isActive: false,
-            accentTint: mode.accentTint, helpText: Copy.text(.modeActionCopy), action: action
-        )
-    }
 }
 
+private struct ResultCopyButton: View {
+    let state: LueurState
+    let mode: LueurMode
+    let text: String
+    @State private var feedback: UUID?
+
+    var body: some View {
+        WorkspaceOrbButton(
+            symbolName: feedback == nil ? "doc.on.doc" : "checkmark",
+            symbolSize: 13, isActive: feedback != nil, accentTint: mode.accentTint,
+            helpText: Copy.text(mode == .word ? .modeActionCopySenses : .modeActionCopy)
+        ) {
+            if state.copy(text) { feedback = UUID() }
+        }
+        .overlay(alignment: .top) {
+            if feedback != nil {
+                Text(Copy.text(.feedbackCopied))
+                    .font(.system(size: 11, weight: .medium))
+                    .fixedSize()
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .glassEffect(.regular, in: Capsule())
+                    .offset(y: 42)
+                    .allowsHitTesting(false)
+            }
+        }
+        .onChange(of: text) { feedback = nil }
+        .task(id: feedback) {
+            guard feedback != nil else { return }
+            try? await Task.sleep(for: .seconds(1.3))
+            if !Task.isCancelled { feedback = nil }
+        }
+    }
+}
 
 private struct WorkspaceOrbButton: View {
     let symbolName: String

@@ -12,6 +12,7 @@ final class NotchPanelController {
     weak var statusItemButton: NSStatusBarButton?
 
     private var panel: LueurPanel?
+    private var dismissalRegions: [CGRect] = []
     private var globalMouseMonitor: Any?
     private var localMouseMonitor: Any?
     private var localKeyMonitor: Any?
@@ -234,6 +235,7 @@ final class NotchPanelController {
                 let point = panel.mouseLocationOutsideOfEventStream
                 return CGPoint(x: point.x, y: panel.frame.height - point.y)
             },
+            onDismissalRegions: { [weak self] in self?.dismissalRegions = $0 },
             onDragDelta: { [weak self] delta in
                 self?.handleCardDrag(delta: delta)
             }
@@ -321,6 +323,13 @@ final class NotchPanelController {
 
     // MARK: - Event Monitors (Keyboard Navigation & Outside Click Dismissal)
 
+    private var pointerNearControls: Bool {
+        guard let panel else { return false }
+        let point = panel.mouseLocationOutsideOfEventStream
+        let local = CGPoint(x: point.x, y: panel.frame.height - point.y)
+        return dismissalRegions.contains { $0.contains(local) }
+    }
+
     private func installMonitors() {
         removeMonitors()
 
@@ -329,6 +338,7 @@ final class NotchPanelController {
                 guard let self,
                       !self.state.isPinned,
                       self.state.phase != .capturing,
+                      !self.pointerNearControls,
                       !self.isMouseInsideStatusItem()
                 else { return }
                 self.dismiss(restorePreviousApp: false)
@@ -341,6 +351,7 @@ final class NotchPanelController {
                self.state.phase != .capturing,
                let eventWindow = event.window,
                eventWindow !== self.panel,
+               !self.pointerNearControls,
                eventWindow !== self.statusItemButton?.window,
                eventWindow.level != .popUpMenu
             {
@@ -358,6 +369,7 @@ final class NotchPanelController {
                 guard let self,
                       !self.state.isPinned,
                       self.state.phase != .capturing,
+                      !self.pointerNearControls,
                       !self.isMouseInsideStatusItem()
                 else { return }
                 self.dismiss(restorePreviousApp: false)

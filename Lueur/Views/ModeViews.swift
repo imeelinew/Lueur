@@ -197,6 +197,7 @@ struct WordModeView: View {
                 }
             }
         }
+        .resultAnchor(.word)
         .transition(.opacity)
     }
 
@@ -309,6 +310,7 @@ struct TranslateModeView: View {
             }
             // Reset even for immediate cache hits, but never on individual stream chunks.
             .id(state.translateRequestID)
+            .resultAnchor(.translate)
         }
         .transition(.opacity)
     }
@@ -367,6 +369,7 @@ struct ImageModeView: View {
                             source: result.translation, shortSize: 16, isStreaming: state.isImageLoading
                         ).equatable()
                     }
+                    .resultAnchor(.image)
                     .transition(.opacity)
                 }
             } else {
