@@ -1,0 +1,15 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Lueur</title>
+        <item>
+            <title>2026.12.1</title>
+            <pubDate>Tue, 29 Dec 2026 05:18:12 +0000</pubDate>
+            <link>https://github.com/imeelinew/Lueur/releases/tag/v2026.12.1</link>
+            <sparkle:version>37</sparkle:version>
+            <sparkle:shortVersionString>2026.12.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/imeelinew/Lueur/releases/download/v2026.12.1/Lueur-2026.12.1.zip" length="3527644" type="application/octet-stream" sparkle:edSignature="kK5B5UphKxEFy9bSl12BnfWjPKSQMMZBuzx4PQwBvvfqPc5nI4Tf8Qsn5bqK7abgM8qzYK4d5atkyT43FhZaBQ=="/>
+        </item>
+    </channel>
+</rss>
