@@ -198,6 +198,7 @@ final class LLMService: Sendable {
         return TranslateResult(translation: raw)
     }
 
+    @MainActor
     func translateImage(
         image: NSImage,
         target: LueurLanguage,
@@ -205,7 +206,9 @@ final class LLMService: Sendable {
         onUpdate: @escaping TranslationUpdate
     ) async throws -> ImageTranslationResult {
         guard config.isConfigured else { throw LLMServiceError.notConfigured }
-        guard let dataURL = encodeImageAsJPEGDataURL(image) else {
+        // Drawing-backed NSImages may invoke main-actor drawing closures when rasterized.
+        guard let tiff = image.tiffRepresentation,
+              let dataURL = await encodeImageAsJPEGDataURL(tiff) else {
             throw LLMServiceError.emptyResponse
         }
         let systemPrompt = prompts["translate_image"] ?? Copy.empty
@@ -311,7 +314,7 @@ final class LLMService: Sendable {
                     let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
                     if payload.isEmpty { continue }
                     if try stream.consume(payload) { break }
-                    if !stream.text.isEmpty, ContinuousClock.now >= nextUpdate {
+                    if ContinuousClock.now >= nextUpdate, stream.hasVisibleContent {
                         await onUpdate(stream.text)
                         nextUpdate = .now + .milliseconds(50)
                     }
@@ -443,9 +446,8 @@ final class LLMService: Sendable {
         return result.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func encodeImageAsJPEGDataURL(_ image: NSImage) -> String? {
-        guard let tiff = image.tiffRepresentation,
-              let bitmap = NSBitmapImageRep(data: tiff),
+    private func encodeImageAsJPEGDataURL(_ tiff: Data) async -> String? {
+        guard let bitmap = NSBitmapImageRep(data: tiff),
               let jpeg = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.78])
         else {
             return nil
@@ -647,6 +649,11 @@ struct TranslationStream {
     private(set) var text = ""
     private(set) var started = false
     private var finished = false
+
+    // Avoid replacing the loading indicator with a lone Markdown delimiter.
+    var hasVisibleContent: Bool {
+        text.contains { !$0.isWhitespace && !"*_#->`~".contains($0) }
+    }
 
     private struct Chunk: Decodable {
         let choices: [Choice]?

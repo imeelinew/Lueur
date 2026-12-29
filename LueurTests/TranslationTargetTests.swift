@@ -98,6 +98,16 @@ final class TranslationInterruptionTests: XCTestCase {
         XCTAssertThrowsError(try empty.completedText())
     }
 
+    func testOpeningDelimiterWaitsForContentWithoutLosingFormatting() throws {
+        var stream = TranslationStream()
+        _ = try stream.consume(#"{"choices":[{"delta":{"content":"**"}}]}"#)
+        XCTAssertFalse(stream.hasVisibleContent)
+        _ = try stream.consume(#"{"choices":[{"delta":{"content":"标题**"}}]}"#)
+        XCTAssertTrue(stream.hasVisibleContent)
+        _ = try stream.consume("[DONE]")
+        XCTAssertEqual(try stream.completedText(), "**标题**")
+    }
+
     func testFinishReasonCanCompleteLastContentChunk() throws {
         var stream = TranslationStream()
         XCTAssertTrue(try stream.consume(#"{"choices":[{"delta":{"content":[{"text":"ok"}]},"finish_reason":"stop"}]}"#))

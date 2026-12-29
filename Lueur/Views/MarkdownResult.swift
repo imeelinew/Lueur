@@ -4,7 +4,16 @@ import SwiftUI
 /// emphasis and links, but needs explicit separators for Markdown blocks.
 enum MarkdownResult {
     static func render(_ source: String, size: CGFloat) -> AttributedString {
-        guard let parsed = try? AttributedString(markdown: source),
+        // CommonMark needs a boundary after closing punctuation in "**标题。**正文".
+        // Add one only for parsing, then remove it so selection keeps the original spacing.
+        let boundary = "\u{200A}"
+        let normalized = source.contains("**") && !source.contains(boundary)
+            ? source.replacingOccurrences(
+                of: #"(\*\*[^*\n]+[。！？：；]\*\*)(?=[\p{Han}\p{Hiragana}\p{Katakana}])"#,
+                with: "$1" + boundary, options: .regularExpression
+            )
+            : source
+        guard let parsed = try? AttributedString(markdown: normalized),
               parsed.runs.contains(where: { run in
                   if run.link != nil || run.imageURL != nil { return true }
                   if let inline = run.inlinePresentationIntent, inline != .softBreak { return true }
@@ -59,6 +68,9 @@ enum MarkdownResult {
             }
             output += text
         }
+        if normalized != source {
+            while let range = output.range(of: boundary) { output.removeSubrange(range) }
+        }
         return output.characters.isEmpty ? AttributedString(source) : output
     }
 
@@ -94,11 +106,20 @@ enum MarkdownResult {
 struct TranslationResultText: View, Equatable {
     let source: String
     let shortSize: CGFloat
+    var longInput = false
+    var isStreaming = false
+
+    // Preview an incomplete opening span without changing the actual response.
+    private var displayedSource: String {
+        guard isStreaming, source.hasPrefix("**"), !source.dropFirst(2).contains("**"),
+              !source.contains("\n"), source.count > 2 else { return source }
+        return source + (source.hasSuffix("*") ? "*" : "**")
+    }
 
     var body: some View {
-        let isLong = source.count > 160 || source.contains("\n")
+        let isLong = longInput || source.count > 160 || source.contains("\n")
         let size = isLong ? 14 : shortSize
-        Text(MarkdownResult.render(source, size: size))
+        Text(MarkdownResult.render(displayedSource, size: size))
             .font(.system(size: size, weight: isLong ? .regular : .medium))
             .foregroundStyle(.primary)
             .lineSpacing(isLong ? 5.5 : 5)

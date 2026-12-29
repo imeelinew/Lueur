@@ -301,7 +301,11 @@ struct TranslateModeView: View {
             HairlineDivider()
 
             BoundedResultScrollView(maxHeight: 310) {
-                TranslationResultText(source: result.translation, shortSize: 17).equatable()
+                TranslationResultText(
+                    source: result.translation, shortSize: 17,
+                    longInput: state.translateInput.contains("\n") || state.translateInput.count > 160,
+                    isStreaming: state.isTranslateLoading
+                ).equatable()
             }
             // Reset even for immediate cache hits, but never on individual stream chunks.
             .id(state.translateRequestID)
@@ -359,7 +363,9 @@ struct ImageModeView: View {
                     HairlineDivider()
 
                     BoundedResultScrollView(maxHeight: 330) {
-                        TranslationResultText(source: result.translation, shortSize: 16).equatable()
+                        TranslationResultText(
+                            source: result.translation, shortSize: 16, isStreaming: state.isImageLoading
+                        ).equatable()
                     }
                     .transition(.opacity)
                 }
