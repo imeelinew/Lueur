@@ -112,6 +112,7 @@ enum CopyKey: String, CaseIterable, Sendable {
     case errorInvalidBaseURL = "error.invalid_base_url"
     case errorHTTPStatusFormat = "error.http_status_format"
     case errorEmptyResponse = "error.empty_response"
+    case errorIncompleteResponse = "error.incomplete_response"
     case errorInvalidJSON = "error.invalid_json"
 
     // Shortcut Key Names

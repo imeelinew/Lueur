@@ -34,3 +34,73 @@ final class TranslationTargetTests: XCTestCase {
         XCTAssertEqual(LLMReasoningEffort.high.requestValue, "high")
     }
 }
+
+final class TranslationInterruptionTests: XCTestCase {
+    @MainActor
+    func testSwitchInvalidatesVisibleTranslationBeforeNextRequest() {
+        let state = LueurState()
+        state.translateInput = "sample"
+        state.translateResult = .init(translation: "old")
+        let next: LueurLanguage = state.defaultTargetLanguage == .fr ? .ja : .fr
+        state.setTranslateTarget(next)
+        XCTAssertNil(state.translateResult)
+        XCTAssertTrue(state.isTranslateLoading)
+        let id = state.translateRequestID
+        state.setTranslateTarget(next)
+        XCTAssertEqual(state.translateRequestID, id)
+
+        state.translateResult = .init(translation: "partial")
+        state.translateInput = "another draft"
+        XCTAssertNil(state.translateResult)
+        XCTAssertFalse(state.isTranslateLoading)
+        XCTAssertNotEqual(state.translateRequestID, id)
+    }
+
+    @MainActor
+    func testClearingDuringRequestsAndChangingLanguagesDoesNotLeaveStaleState() {
+        let state = LueurState()
+        state.wordQuery = "word"
+        state.translateInput = "sentence"
+        state.submitWordLookup()
+        state.submitTranslation()
+        state.translateResult = .init(translation: "partial")
+        state.wordQuery = ""
+        state.translateInput = "  \n"
+        XCTAssertFalse(state.isWordLoading)
+        XCTAssertFalse(state.isTranslateLoading)
+        XCTAssertNil(state.translateResult)
+        state.setWordTarget(.de)
+        state.setTranslateTarget(.de)
+        XCTAssertFalse(state.isWordLoading)
+        XCTAssertFalse(state.isTranslateLoading)
+    }
+
+    func testStreamPreservesWhitespaceAndSkipsReasoningAndOtherChoices() throws {
+        var stream = TranslationStream()
+        XCTAssertFalse(try stream.consume(#"{"choices":[{"delta":{"reasoning_content":"hidden"}}]}"#))
+        XCTAssertEqual(stream.text, "")
+        XCTAssertFalse(try stream.consume(#"{"choices":[{"index":1,"delta":{"content":"skip"}},{"index":0,"delta":{"content":"**你好"}}]}"#))
+        XCTAssertEqual(stream.text, "**你好")
+        XCTAssertFalse(try stream.consume(#"{"choices":[{"delta":{"content":"**\n\n  🌏"}}]}"#))
+        XCTAssertTrue(try stream.consume("[DONE]"))
+        XCTAssertEqual(try stream.completedText(), "**你好**\n\n  🌏")
+    }
+
+    func testIncompleteAndFailedStreamsCannotBeCachedAsSuccess() throws {
+        var stream = TranslationStream()
+        _ = try stream.consume(#"{"choices":[{"delta":{"content":"partial"}}]}"#)
+        XCTAssertThrowsError(try stream.completedText())
+        XCTAssertThrowsError(try stream.consume(#"{"choices":[{"finish_reason":"length"}]}"#))
+        XCTAssertThrowsError(try stream.consume(#"{"error":{"message":"provider failed"}}"#))
+        XCTAssertThrowsError(try stream.consume("{"))
+        var empty = TranslationStream()
+        _ = try empty.consume("[DONE]")
+        XCTAssertThrowsError(try empty.completedText())
+    }
+
+    func testFinishReasonCanCompleteLastContentChunk() throws {
+        var stream = TranslationStream()
+        XCTAssertTrue(try stream.consume(#"{"choices":[{"delta":{"content":[{"text":"ok"}]},"finish_reason":"stop"}]}"#))
+        XCTAssertEqual(try stream.completedText(), "ok")
+    }
+}

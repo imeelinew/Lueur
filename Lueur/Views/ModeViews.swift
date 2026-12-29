@@ -136,7 +136,7 @@ struct WordModeView: View {
         let showHeadword = result.headword.lowercased() != state.wordResultQuery.lowercased()
 
         // Keep long headwords and phonetics inside the same scroll limit as the senses.
-        BoundedResultScrollView(result: result, maxHeight: 374) {
+        BoundedResultScrollView(maxHeight: 374) {
             VStack(alignment: .leading, spacing: 14) {
                 if showHeadword || !result.phonetic.isEmpty {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -300,9 +300,11 @@ struct TranslateModeView: View {
         VStack(alignment: .leading, spacing: 10) {
             HairlineDivider()
 
-            BoundedResultScrollView(result: result, maxHeight: 310) {
+            BoundedResultScrollView(maxHeight: 310) {
                 TranslationResultText(source: result.translation, shortSize: 17).equatable()
             }
+            // Reset even for immediate cache hits, but never on individual stream chunks.
+            .id(state.translateRequestID)
         }
         .transition(.opacity)
     }
@@ -356,7 +358,7 @@ struct ImageModeView: View {
                 } else if let result = state.imageResult {
                     HairlineDivider()
 
-                    BoundedResultScrollView(result: result, maxHeight: 330) {
+                    BoundedResultScrollView(maxHeight: 330) {
                         TranslationResultText(source: result.translation, shortSize: 16).equatable()
                     }
                     .transition(.opacity)
@@ -489,8 +491,7 @@ private struct HairlineDivider: View {
 
 /// Keeps short results compact at their intrinsic height while smoothly bounding and
 /// scrolling long multi-paragraph outputs so the card never overflows the screen.
-private struct BoundedResultScrollView<Result: Equatable, Content: View>: View {
-    let result: Result
+private struct BoundedResultScrollView<Content: View>: View {
     let maxHeight: CGFloat
     @ViewBuilder var content: Content
 
@@ -509,9 +510,6 @@ private struct BoundedResultScrollView<Result: Equatable, Content: View>: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .scrollPosition($position)
-        .onChange(of: result) {
-            position.scrollTo(edge: .top)
-        }
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             geometry.contentOffset.y + geometry.contentInsets.top
         } action: { _, value in

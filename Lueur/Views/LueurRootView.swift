@@ -338,7 +338,7 @@ private struct WorkspaceActions: View {
                 if state.isWordLoading {
                     loadingIndicator
                 } else if !state.wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    sendButton(action: state.submitWordLookup)
+                    sendButton { state.submitWordLookup() }
                 }
                 if state.wordError == nil, let result = state.wordResult {
                     copyButton {
@@ -352,9 +352,9 @@ private struct WorkspaceActions: View {
                 if state.isTranslateLoading {
                     loadingIndicator
                 } else if !state.translateInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    sendButton(action: state.submitTranslation)
+                    sendButton { state.submitTranslation() }
                 }
-                if state.translateError == nil, let result = state.translateResult {
+                if !state.isTranslateLoading, state.translateError == nil, let result = state.translateResult {
                     copyButton { state.copy(result.translation) }
                 }
             case .image:
@@ -365,7 +365,7 @@ private struct WorkspaceActions: View {
                     ) {
                         state.onRequestCapture?()
                     }
-                    if state.imageError == nil, let result = state.imageResult {
+                    if !state.isImageLoading, state.imageError == nil, let result = state.imageResult {
                         copyButton { state.copy(result.translation) }
                     }
                 }

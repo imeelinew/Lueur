@@ -157,8 +157,6 @@ final class NotchPanelController {
                let imageData = try? Data(contentsOf: tempURL),
                let image = NSImage(data: imageData) {
                 self.state.capturedImage = image
-                self.state.imageResult = nil
-                self.state.imageError = nil
                 self.state.lastExpandedMode = .image
 
                 self.restorePanelAfterCapture(on: screen, targetPhase: .expanded(.image))

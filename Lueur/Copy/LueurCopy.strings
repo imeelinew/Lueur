@@ -106,6 +106,7 @@
 "error.invalid_base_url" = "接口地址格式无效";
 "error.http_status_format" = "请求失败（状态码 %d）";
 "error.empty_response" = "模型未返回有效内容";
+"error.incomplete_response" = "翻译未完成，请重试";
 "error.invalid_json" = "未能解析返回结果，请重试";
 
 /* Shortcut Key Names */

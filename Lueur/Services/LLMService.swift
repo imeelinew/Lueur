@@ -76,6 +76,7 @@ enum LLMServiceError: LocalizedError, Sendable {
     case providerError(String)
     case emptyResponse
     case invalidJSON
+    case incompleteResponse
 
     var errorDescription: String? {
         switch self {
@@ -92,11 +93,15 @@ enum LLMServiceError: LocalizedError, Sendable {
             return detail
         case .emptyResponse:
             return Copy.text(.errorEmptyResponse)
+        case .incompleteResponse:
+            return Copy.text(.errorIncompleteResponse)
         case .invalidJSON:
             return Copy.text(.errorInvalidJSON)
         }
     }
 }
+
+typealias TranslationUpdate = @MainActor @Sendable (String) -> Void
 
 final class LLMService: Sendable {
     static let shared = LLMService()
@@ -116,7 +121,7 @@ final class LLMService: Sendable {
     private init() {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 45
-        config.timeoutIntervalForResource = 60
+        config.timeoutIntervalForResource = 300
         self.session = URLSession(configuration: config)
         self.prompts = Self.loadPrompts()
     }
@@ -173,7 +178,8 @@ final class LLMService: Sendable {
     func translateText(
         text: String,
         target: LueurLanguage,
-        config: LLMConfiguration
+        config: LLMConfiguration,
+        onUpdate: @escaping TranslationUpdate
     ) async throws -> TranslateResult {
         guard config.isConfigured else { throw LLMServiceError.notConfigured }
         let systemPrompt = prompts["translate"] ?? Copy.empty
@@ -186,16 +192,17 @@ final class LLMService: Sendable {
             systemPrompt: systemPrompt,
             userContent: encodeJSONPayload(payload),
             maxTokens: nil,
-            allowReasoningFallback: false
+            allowReasoningFallback: false,
+            onUpdate: onUpdate
         )
-        let dto = try decodeJSON(TranslateResponseDTO.self, from: raw)
-        return TranslateResult(translation: dto.translation)
+        return TranslateResult(translation: raw)
     }
 
     func translateImage(
         image: NSImage,
         target: LueurLanguage,
-        config: LLMConfiguration
+        config: LLMConfiguration,
+        onUpdate: @escaping TranslationUpdate
     ) async throws -> ImageTranslationResult {
         guard config.isConfigured else { throw LLMServiceError.notConfigured }
         guard let dataURL = encodeImageAsJPEGDataURL(image) else {
@@ -204,7 +211,7 @@ final class LLMService: Sendable {
         let systemPrompt = prompts["translate_image"] ?? Copy.empty
         let instruction = encodeJSONPayload(["target_lang": target.llmCode])
 
-        let requestBody = VisionChatRequest(
+        let requestBody = ChatRequest<VisionMessage>(
             model: config.model.trimmingCharacters(in: .whitespacesAndNewlines),
             temperature: config.temperature,
             maxTokens: nil,
@@ -214,9 +221,10 @@ final class LLMService: Sendable {
                 .multimodal(role: "user", text: instruction, imageURL: dataURL),
             ]
         )
-        let raw = try await executeRequest(config: config, body: requestBody, allowReasoningFallback: false)
-        let dto = try decodeJSON(ImageResponseDTO.self, from: raw)
-        return ImageTranslationResult(translation: dto.translation)
+        let raw = try await executeRequest(
+            config: config, body: requestBody, allowReasoningFallback: false, onUpdate: onUpdate
+        )
+        return ImageTranslationResult(translation: raw)
     }
 
     // MARK: - HTTP Transport
@@ -226,9 +234,10 @@ final class LLMService: Sendable {
         systemPrompt: String,
         userContent: String,
         maxTokens: Int?,
-        allowReasoningFallback: Bool
+        allowReasoningFallback: Bool,
+        onUpdate: TranslationUpdate? = nil
     ) async throws -> String {
-        let body = TextChatRequest(
+        let body = ChatRequest(
             model: config.model.trimmingCharacters(in: .whitespacesAndNewlines),
             temperature: config.temperature,
             maxTokens: maxTokens,
@@ -241,14 +250,16 @@ final class LLMService: Sendable {
         return try await executeRequest(
             config: config,
             body: body,
-            allowReasoningFallback: allowReasoningFallback
+            allowReasoningFallback: allowReasoningFallback,
+            onUpdate: onUpdate
         )
     }
 
-    private func executeRequest<Body: Encodable>(
+    private func executeRequest<Message: Encodable>(
         config: LLMConfiguration,
-        body: Body,
-        allowReasoningFallback: Bool
+        body: ChatRequest<Message>,
+        allowReasoningFallback: Bool,
+        onUpdate: TranslationUpdate? = nil
     ) async throws -> String {
         let endpoint = try resolveEndpointURL(baseURL: config.baseURL)
         var request = URLRequest(url: endpoint)
@@ -259,8 +270,20 @@ final class LLMService: Sendable {
         if !trimmedKey.isEmpty {
             request.setValue("\(Self.bearerPrefix) \(trimmedKey)", forHTTPHeaderField: Self.authHeader)
         }
+        try Task.checkCancellation()
+        if let onUpdate {
+            var streaming = body
+            streaming.stream = true
+            request.httpBody = try JSONEncoder().encode(streaming)
+            do {
+                return try await receiveTranslation(request, onUpdate: onUpdate)
+            } catch LLMServiceError.httpStatus(let status, let detail)
+                where [400, 422, 501].contains(status) && detail?.localizedCaseInsensitiveContains("stream") == true {
+                // Retry only explicit stream rejection, never a partially delivered translation.
+                try Task.checkCancellation()
+            }
+        }
         request.httpBody = try JSONEncoder().encode(body)
-
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw LLMServiceError.emptyResponse
@@ -270,12 +293,56 @@ final class LLMService: Sendable {
             throw LLMServiceError.httpStatus(http.statusCode, detail)
         }
 
+        return try decodeCompletion(data, allowReasoningFallback: allowReasoningFallback)
+    }
+
+    private func receiveTranslation(_ request: URLRequest, onUpdate: TranslationUpdate) async throws -> String {
+        let (bytes, response) = try await session.bytes(for: request)
+        defer { bytes.task.cancel() }
+        guard let http = response as? HTTPURLResponse else { throw LLMServiceError.emptyResponse }
+        return try await withTaskCancellationHandler {
+            var stream = TranslationStream()
+            var json = Data()
+            var nextUpdate = ContinuousClock.now
+            let success = (200...299).contains(http.statusCode)
+            for try await line in bytes.lines {
+                try Task.checkCancellation()
+                if success, line.hasPrefix("data:") {
+                    let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+                    if payload.isEmpty { continue }
+                    if try stream.consume(payload) { break }
+                    if !stream.text.isEmpty, ContinuousClock.now >= nextUpdate {
+                        await onUpdate(stream.text)
+                        nextUpdate = .now + .milliseconds(50)
+                    }
+                } else if !success || !stream.started {
+                    json.append(contentsOf: line.utf8)
+                }
+            }
+            try Task.checkCancellation()
+            guard success else {
+                throw LLMServiceError.httpStatus(http.statusCode, extractAPIErrorMessage(from: json))
+            }
+            // Some providers ignore stream=true and send an ordinary completion.
+            if !stream.started, !json.isEmpty {
+                return try decodeCompletion(json, allowReasoningFallback: false)
+            }
+            return try stream.completedText()
+        } onCancel: {
+            bytes.task.cancel()
+        }
+    }
+
+    private func decodeCompletion(_ data: Data, allowReasoningFallback: Bool) throws -> String {
         // Some OpenAI-compatible proxies return HTTP 200 with an error payload instead of choices.
         if let providerError = extractAPIErrorMessage(from: data), !providerError.isEmpty {
             throw LLMServiceError.providerError(providerError)
         }
 
         let decoded = try JSONDecoder().decode(ChatCompletionResponse.self, from: data)
+        if let reason = decoded.choices.first?.finishReason, reason == "length" || reason == "content_filter" {
+            throw LLMServiceError.incompleteResponse
+        }
         if let message = decoded.choices.first?.message {
             let content = message.resolvedText.trimmingCharacters(in: .whitespacesAndNewlines)
             if !content.isEmpty {
@@ -390,15 +457,16 @@ final class LLMService: Sendable {
 
 // MARK: - OpenAI Wire DTOs
 
-private struct TextChatRequest: Encodable {
+private struct ChatRequest<Message: Encodable>: Encodable {
+    var stream: Bool?
     let model: String
     let temperature: Double
     let maxTokens: Int?
     let reasoningEffort: String?
-    let messages: [TextMessage]
+    let messages: [Message]
 
     enum CodingKeys: String, CodingKey {
-        case model, temperature, messages
+        case model, temperature, messages, stream
         case maxTokens = "max_tokens"
         case reasoningEffort = "reasoning_effort"
     }
@@ -407,20 +475,6 @@ private struct TextChatRequest: Encodable {
 private struct TextMessage: Encodable {
     let role: String
     let content: String
-}
-
-private struct VisionChatRequest: Encodable {
-    let model: String
-    let temperature: Double
-    let maxTokens: Int?
-    let reasoningEffort: String?
-    let messages: [VisionMessage]
-
-    enum CodingKeys: String, CodingKey {
-        case model, temperature, messages
-        case maxTokens = "max_tokens"
-        case reasoningEffort = "reasoning_effort"
-    }
 }
 
 private enum VisionMessage: Encodable {
@@ -479,6 +533,12 @@ private struct ChatCompletionResponse: Decodable {
 
     struct Choice: Decodable {
         let message: Message
+        let finishReason: String?
+
+        enum CodingKeys: String, CodingKey {
+            case message
+            case finishReason = "finish_reason"
+        }
     }
 
     struct Message: Decodable {
@@ -582,10 +642,55 @@ private struct WordResponseDTO: Decodable {
     }
 }
 
-private struct TranslateResponseDTO: Decodable {
-    let translation: String
-}
+/// Accumulate only visible choice-zero content. An unexpected EOF must never populate the cache.
+struct TranslationStream {
+    private(set) var text = ""
+    private(set) var started = false
+    private var finished = false
 
-private struct ImageResponseDTO: Decodable {
-    let translation: String
+    private struct Chunk: Decodable {
+        let choices: [Choice]?
+        let error: APIErrorEnvelope.ErrorPayload?
+
+        struct Choice: Decodable {
+            let index: Int?
+            let delta: ChatCompletionResponse.Message?
+            let finishReason: String?
+
+            enum CodingKeys: String, CodingKey {
+                case delta, index
+                case finishReason = "finish_reason"
+            }
+        }
+    }
+
+    mutating func consume(_ payload: String) throws -> Bool {
+        started = true
+        if payload == "[DONE]" {
+            finished = true
+            return true
+        }
+        guard let chunk = try? JSONDecoder().decode(Chunk.self, from: Data(payload.utf8)) else {
+            throw LLMServiceError.invalidJSON
+        }
+        if let error = chunk.error {
+            throw LLMServiceError.providerError(error.message ?? Copy.text(.errorInvalidJSON))
+        }
+        guard let choices = chunk.choices else { throw LLMServiceError.invalidJSON }
+        guard let choice = choices.first(where: { ($0.index ?? 0) == 0 }) else { return false }
+        if let reason = choice.finishReason, !reason.isEmpty, reason != "stop" {
+            throw LLMServiceError.incompleteResponse
+        }
+        if let content = choice.delta?.resolvedText { text += content }
+        finished = choice.finishReason == "stop"
+        return finished
+    }
+
+    func completedText() throws -> String {
+        guard finished else { throw LLMServiceError.incompleteResponse }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw LLMServiceError.emptyResponse
+        }
+        return text
+    }
 }

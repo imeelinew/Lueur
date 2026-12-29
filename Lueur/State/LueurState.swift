@@ -33,6 +33,11 @@ final class LueurState {
     var defaultTargetLanguage: LueurLanguage {
         didSet {
             UserDefaults.standard.set(defaultTargetLanguage.rawValue, forKey: Keys.defaultTargetLanguage)
+            guard oldValue != defaultTargetLanguage else { return }
+            // Do not submit unsent drafts from Settings.
+            if wordTargetLanguage == nil { resetWord() }
+            if translateTargetLanguage == nil { resetTranslate() }
+            if imageTargetLanguage == nil { resetImage() }
         }
     }
     var appearance: AppAppearance {
@@ -58,7 +63,14 @@ final class LueurState {
     var connectionTestState: ConnectionTestState = .idle
 
     // Mode 1: Word Lookup
-    var wordQuery: String = Copy.empty
+    var wordQuery: String = Copy.empty {
+        didSet {
+            guard oldValue != wordQuery else { return }
+            if isWordLoading || wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                resetWord()
+            }
+        }
+    }
     var wordTargetLanguage: LueurLanguage?
     var wordResult: WordResult? = nil
     private(set) var wordResultQuery: String = Copy.empty
@@ -66,14 +78,23 @@ final class LueurState {
     var wordError: String? = nil
 
     // Mode 2: Translation
-    var translateInput: String = Copy.empty
+    var translateInput: String = Copy.empty {
+        didSet {
+            guard oldValue != translateInput else { return }
+            if isTranslateLoading || translateInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                resetTranslate()
+            }
+        }
+    }
     var translateTargetLanguage: LueurLanguage?
     var translateResult: TranslateResult? = nil
     var isTranslateLoading: Bool = false
     var translateError: String? = nil
 
     // Mode 3: Image Translation
-    var capturedImage: NSImage? = nil
+    var capturedImage: NSImage? = nil {
+        didSet { resetImage() }
+    }
     var imageTargetLanguage: LueurLanguage?
     var imageResult: ImageTranslationResult? = nil
     var isImageLoading: Bool = false
@@ -94,11 +115,12 @@ final class LueurState {
     @ObservationIgnored private var imageTask: Task<Void, Never>?
     @ObservationIgnored private var connectionTask: Task<Void, Never>?
     @ObservationIgnored private var wordRequestID: UInt64 = 0
-    @ObservationIgnored private var translateRequestID: UInt64 = 0
+    private(set) var translateRequestID: UInt64 = 0
     @ObservationIgnored private var imageRequestID: UInt64 = 0
     @ObservationIgnored private var connectionRequestID: UInt64 = 0
     private struct TranslationCacheKey: Hashable {
         let target: LueurLanguage
+        let baseURL: String
         let model: String
         let reasoningEffort: LLMReasoningEffort
         let text: String
@@ -232,72 +254,66 @@ final class LueurState {
 
     func setWordTarget(_ language: LueurLanguage) {
         guard language != resolvedTarget(for: wordTargetLanguage) else { return }
-        withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-            wordTargetLanguage = language
-        }
-        if !wordQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            submitWordLookup()
-        }
+        wordTargetLanguage = language
+        submitWordLookup(afterLanguageChange: true)
     }
 
     func setTranslateTarget(_ language: LueurLanguage) {
         guard language != resolvedTarget(for: translateTargetLanguage) else { return }
-        withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-            translateTargetLanguage = language
-        }
-        if !translateInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            submitTranslation()
-        }
+        translateTargetLanguage = language
+        submitTranslation(afterLanguageChange: true)
     }
 
     func setImageTarget(_ language: LueurLanguage) {
         guard language != resolvedTarget(for: imageTargetLanguage) else { return }
-        withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-            imageTargetLanguage = language
-        }
-        if capturedImage != nil {
-            submitImageTranslation()
-        }
+        imageTargetLanguage = language
+        submitImageTranslation(afterLanguageChange: true)
     }
 
     // MARK: - LLM Requests
 
-    func submitWordLookup() {
-        let trimmed = wordQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            clearWord()
-            return
-        }
+    // Coalesce consecutive language picks, but keep manual submit and cache hits immediate.
+    private static func waitForSelectionChange(_ changed: Bool) async throws {
+        if changed { try await Task.sleep(for: .milliseconds(120)) }
+        try Task.checkCancellation()
+    }
 
+    private func resetWord() {
         wordTask?.cancel()
         wordRequestID &+= 1
-        let requestID = wordRequestID
+        wordResult = nil
         wordError = nil
-        isWordLoading = true
+        isWordLoading = false
+        wordResultQuery = Copy.empty
+    }
 
+    func submitWordLookup(afterLanguageChange: Bool = false) {
+        resetWord()
+        let trimmed = wordQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let requestID = wordRequestID
+        isWordLoading = true
         let target = resolvedTarget(for: wordTargetLanguage)
         let config = llmConfiguration
 
         wordTask = Task { [weak self] in
             do {
+                try await Self.waitForSelectionChange(afterLanguageChange)
                 let result = try await LLMService.shared.lookupWord(
                     query: trimmed,
                     target: target,
                     config: config
                 )
                 guard !Task.isCancelled, let self, self.wordRequestID == requestID else { return }
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
-                    self.wordResultQuery = trimmed
-                    self.wordResult = result
-                    self.isWordLoading = false
-                    self.wordError = nil
-                }
+                self.wordResultQuery = trimmed
+                self.wordResult = result
+                self.isWordLoading = false
+                self.wordError = nil
             } catch {
-                guard !Task.isCancelled, !Self.isCancellation(error),
-                      let self, self.wordRequestID == requestID
-                else { return }
-                withAnimation(.easeOut(duration: 0.18)) {
-                    self.isWordLoading = false
+                guard let self, self.wordRequestID == requestID else { return }
+                self.wordResult = nil
+                self.isWordLoading = false
+                if !Task.isCancelled && !Self.isCancellation(error) {
                     self.wordError = error.localizedDescription
                 }
             }
@@ -305,69 +321,62 @@ final class LueurState {
     }
 
     func clearWord() {
-        wordTask?.cancel()
-        wordRequestID &+= 1
-        wordQuery = Copy.empty
-        wordResult = nil
-        wordResultQuery = Copy.empty
-        wordError = nil
-        isWordLoading = false
+        if wordQuery.isEmpty { resetWord() }
+        else { wordQuery = Copy.empty }
     }
 
-    func submitTranslation() {
-        let trimmed = translateInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            clearTranslate()
-            return
-        }
+    private func resetTranslate() {
+        translateTask?.cancel()
+        translateRequestID &+= 1
+        translateResult = nil
+        translateError = nil
+        isTranslateLoading = false
+    }
 
+    func submitTranslation(afterLanguageChange: Bool = false) {
+        resetTranslate()
+        let trimmed = translateInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
         let target = resolvedTarget(for: translateTargetLanguage)
         let cacheKey = TranslationCacheKey(
             target: target,
+            baseURL: llmBaseURL,
             model: llmModel,
             reasoningEffort: llmReasoningEffort,
             text: trimmed
         )
 
         if let cached = translateCache[cacheKey] {
-            translateTask?.cancel()
-            translateRequestID &+= 1
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
-                translateResult = cached
-                translateError = nil
-                isTranslateLoading = false
-            }
+            translateResult = cached
             return
         }
 
-        translateTask?.cancel()
-        translateRequestID &+= 1
         let requestID = translateRequestID
-        translateError = nil
         isTranslateLoading = true
 
         let config = llmConfiguration
 
         translateTask = Task { [weak self] in
             do {
+                try await Self.waitForSelectionChange(afterLanguageChange)
                 let result = try await LLMService.shared.translateText(
                     text: trimmed,
                     target: target,
                     config: config
-                )
+                ) { [weak self] partial in
+                    guard !Task.isCancelled, let self, self.translateRequestID == requestID else { return }
+                    self.translateResult = .init(translation: partial)
+                }
                 guard !Task.isCancelled, let self, self.translateRequestID == requestID else { return }
                 self.translateCache[cacheKey] = result
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
-                    self.translateResult = result
-                    self.isTranslateLoading = false
-                    self.translateError = nil
-                }
+                self.translateResult = result
+                self.isTranslateLoading = false
+                self.translateError = nil
             } catch {
-                guard !Task.isCancelled, !Self.isCancellation(error),
-                      let self, self.translateRequestID == requestID
-                else { return }
-                withAnimation(.easeOut(duration: 0.18)) {
-                    self.isTranslateLoading = false
+                guard let self, self.translateRequestID == requestID else { return }
+                self.translateResult = nil
+                self.isTranslateLoading = false
+                if !Task.isCancelled && !Self.isCancellation(error) {
                     self.translateError = error.localizedDescription
                 }
             }
@@ -375,45 +384,46 @@ final class LueurState {
     }
 
     func clearTranslate() {
-        translateTask?.cancel()
-        translateRequestID &+= 1
-        translateInput = Copy.empty
-        translateResult = nil
-        translateError = nil
-        isTranslateLoading = false
+        if translateInput.isEmpty { resetTranslate() }
+        else { translateInput = Copy.empty }
     }
 
-    func submitImageTranslation() {
-        guard let image = capturedImage else { return }
-
+    private func resetImage() {
         imageTask?.cancel()
         imageRequestID &+= 1
-        let requestID = imageRequestID
+        imageResult = nil
         imageError = nil
-        isImageLoading = true
+        isImageLoading = false
+    }
 
+    func submitImageTranslation(afterLanguageChange: Bool = false) {
+        resetImage()
+        guard let image = capturedImage else { return }
+        let requestID = imageRequestID
+        isImageLoading = true
         let target = resolvedTarget(for: imageTargetLanguage)
         let config = llmConfiguration
 
         imageTask = Task { [weak self] in
             do {
+                try await Self.waitForSelectionChange(afterLanguageChange)
                 let result = try await LLMService.shared.translateImage(
                     image: image,
                     target: target,
                     config: config
-                )
-                guard !Task.isCancelled, let self, self.imageRequestID == requestID else { return }
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
-                    self.imageResult = result
-                    self.isImageLoading = false
-                    self.imageError = nil
+                ) { [weak self] partial in
+                    guard !Task.isCancelled, let self, self.imageRequestID == requestID else { return }
+                    self.imageResult = .init(translation: partial)
                 }
+                guard !Task.isCancelled, let self, self.imageRequestID == requestID else { return }
+                self.imageResult = result
+                self.isImageLoading = false
+                self.imageError = nil
             } catch {
-                guard !Task.isCancelled, !Self.isCancellation(error),
-                      let self, self.imageRequestID == requestID
-                else { return }
-                withAnimation(.easeOut(duration: 0.18)) {
-                    self.isImageLoading = false
+                guard let self, self.imageRequestID == requestID else { return }
+                self.imageResult = nil
+                self.isImageLoading = false
+                if !Task.isCancelled && !Self.isCancellation(error) {
                     self.imageError = error.localizedDescription
                 }
             }
